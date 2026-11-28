@@ -9,7 +9,7 @@ export function detectAssistantRuntimeIntent(question: string): AssistantRuntime
   if (/(du lieu.*(con nguyen|con khong|bi mat|dang luu|luu tren)|kiem tra.*du lieu|du lieu salon.*dien thoai|salon.*du lieu.*dien thoai)/.test(q)) return 'local_data_status'
   if (/(luu tru du lieu|du lieu luu|luu du lieu|luu tru.*salon|firebase.*luu|indexeddb|bo nho.*app|du lieu.*tren may|cach.*luu.*du lieu)/.test(q)) return 'storage'
   if (/(hom nay ngay may|ngay hom nay|bay gio may gio|may gio roi|gio hien tai|ngay thang hien tai|cap nhat ngay thang|thoi gian hien tai)/.test(q)) return 'date_time'
-  if (/(ai duoc truy cap|ai co quyen|thiet bi la|may la.*duoc phep|thanh vien nao|membership|quyen truy cap|bao mat.*ena|bao ve.*ena)/.test(q)) return 'device_access'
+  if (/(ai duoc truy cap|ai co quyen|thiet bi.*duoc phep|thiet bi la|may la.*duoc phep|duoc phep truy cap|thanh vien nao|membership|quyen truy cap|bao mat.*ena|bao ve.*ena)/.test(q)) return 'device_access'
   return null
 }
 
