@@ -623,3 +623,14 @@ Base: `phase-24-assistant-clean-chat-google-switch`
 - Cập nhật `src/app/guide-content.ts`: hướng dẫn chủ tiệm hiểu nơi lưu dữ liệu, cách hoạt động dự kiến của sync hub, cảnh báo trạng thái hiện tại chưa có transport thực tế, và cách bảo vệ backup. Nội dung này cũng là nguồn trả lời hướng dẫn cục bộ của ENA.
 - Không tuyên bố đồng bộ đa thiết bị đã hoạt động. Chưa triển khai relay, outbox atomic, ACK/cursor, conflict policies hoặc cảnh báo dung lượng thật.
 - Tiếp theo cần audit repositories/Firestore Rules và triển khai theo lát cắt có test, sau đó mới nghiệm thu trên desktop, iPhone và Android. Không merge/deploy ở phase này.
+
+
+## Phase 48 – ENA hiểu đúng câu hỏi và kiểm tra quyền Owner – 2026-11-29
+- Branch: `phase-48-ena-natural-answers-member-security`, base Phase 47.
+- Thêm bộ nhận diện câu hỏi runtime ưu tiên trước guide/Gemini: giải thích nơi lưu dữ liệu, kiểm tra bản ghi cục bộ theo salon, ngày giờ theo đồng hồ thiết bị và câu hỏi về quyền truy cập.
+- ENA trả lời storage rõ ràng: IndexedDB là dữ liệu chính trên từng thiết bị; Firebase là Auth/membership; sync transport chưa hoàn thiện. Đọc quota của browser origin nếu có và nêu rõ không phải dung lượng trống vật lý.
+- Khi Owner yêu cầu kiểm tra dữ liệu, ENA đếm các bảng IndexedDB có index salonId trong salon hiện tại; kết quả chỉ chứng minh bản ghi local đang đọc được, không chứng minh integrity/backup/cross-device sync.
+- Trước mỗi yêu cầu ENA, đọc membership trực tiếp từ Firestore server và yêu cầu UID + salonId + owner + active khớp. Offline/server error fail-closed cho ENA.
+- Bổ sung topic Hướng dẫn & giới thiệu về nơi lưu dữ liệu, test intent routing, test membership scope, cập nhật SECURITY_MODEL và AI permission docs.
+- Giới hạn bảo mật được ghi rõ: device-by-device trusted approval/revocation chưa được server-enforce; cùng tài khoản Owner đăng nhập thiết bị mới vẫn được membership gate. Không tuyên bố chặn thiết bị lạ hoàn toàn.
+- Chưa merge/deploy; cần CI, review diff và Owner acceptance. Phase 48 chưa hoàn tất toàn bộ yêu cầu device approval; đây là hardening membership + natural Q&A.
