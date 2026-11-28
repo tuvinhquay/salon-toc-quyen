@@ -15,7 +15,8 @@ import { archiveCustomers, createProductWithOpeningStock, listCustomers, listPro
 import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
 import { isGuideQuestion } from './guide-content'
-import { assertEnaOwnerActor } from './assistant-ena-policy'
+import { verifyEnaOwnerMembership } from './assistant-ena-policy'
+import { answerAssistantRuntimeQuestion } from './assistant-runtime'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
 
@@ -185,7 +186,7 @@ export function AssistantPage() {
       setError('ENA đang nạp trí nhớ của salon hiện tại. Anh gửi lại sau giây lát nhé.')
       return
     }
-    try { assertEnaOwnerActor(actor, user?.uid) } catch (cause) {
+    try { await verifyEnaOwnerMembership(actor, user?.uid) } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'ENA không thể xác minh quyền truy cập.')
       return
     }
@@ -199,6 +200,11 @@ export function AssistantPage() {
     setBusyLabel('Em đang xử lý yêu cầu…')
     try {
       const normalizedPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+      const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
+      if (runtimeAnswer) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
+        return
+      }
       if (pendingCustomerSave) {
         if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
           setPendingCustomerSave(null)

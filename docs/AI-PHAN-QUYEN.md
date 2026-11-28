@@ -81,3 +81,10 @@ P19 local assistant chỉ xử lý tại thiết bị. P21 Gemini adviser chỉ 
 - P2P-only: không dùng cloud database/storage/backup/signaling payload store. Thiết bị chỉ nhận dữ liệu từ peer đã ghép đôi, được Owner phê duyệt và qua mã hóa đầu cuối.
 - Không đảm bảo phục hồi nếu tất cả thiết bị mất/hỏng; backup file mã hóa offline do Owner tự quản lý sẽ được làm ở giai đoạn riêng.
 - P22 chưa triển khai đồng bộ thiết bị, chưa có khả năng nhớ chéo thiết bị và chưa cho AI tự thực hiện hành động nghiệp vụ.
+
+
+## Phase 48 – Xác minh quyền mới nhất khi dùng ENA
+- Trước mỗi câu hỏi hoặc thao tác qua ENA, ứng dụng đọc membership từ Firestore server (không dùng cache) và kiểm tra đúng UID, salonId, role=owner, status=active. Nếu mạng hoặc server không xác minh được, ENA từ chối xử lý.
+- ENA không cấp quyền, không thay đổi membership và không thể tự quyết định mở quyền cho nhân viên. Employee App/Employee Membership chưa được triển khai; các role nhân viên vẫn bị chặn.
+- Giới hạn cần nói rõ: dữ liệu IndexedDB đã giải mã trên thiết bị cũ không thể bị thu hồi từ xa khi thiết bị offline. Server-side trusted-device approval/revocation chưa hoàn thiện; cùng tài khoản Owner đăng nhập ở thiết bị mới hiện vẫn có thể vượt qua membership gate.
+- ENA được thêm câu trả lời cục bộ có căn cứ cho vị trí lưu dữ liệu, kiểm tra số bản ghi local, ngày giờ theo đồng hồ thiết bị và trạng thái quyền. Không dùng Gemini để xác định membership, thời gian hệ thống hoặc trạng thái lưu trữ.
