@@ -1,6 +1,4 @@
-import { doc, getDocFromServer } from 'firebase/firestore'
 import type { ActorContext } from '../db/types'
-import { firestore } from '../lib/firebase'
 
 export type OwnerMembershipSnapshot = { uid?: unknown; salonId?: unknown; role?: unknown; status?: unknown }
 
@@ -25,8 +23,14 @@ export function isValidEnaOwnerMembership(actor: ActorContext, authenticatedUid:
 /** Fail closed: do not answer or execute ENA commands if a fresh server membership read fails. */
 export async function verifyEnaOwnerMembership(actor: ActorContext, authenticatedUid: string | null | undefined): Promise<void> {
   assertEnaOwnerActor(actor, authenticatedUid)
-  if (!firestore) throw new Error('ENA tạm khóa vì chưa kết nối được Firebase để xác minh quyền Owner.')
   try {
+    // Lazy-load Firebase only when an authenticated runtime request needs a server check.
+    // Pure policy tests can import this module in Node without initializing App Check/DOM.
+    const [{ doc, getDocFromServer }, { firestore }] = await Promise.all([
+      import('firebase/firestore'),
+      import('../lib/firebase'),
+    ])
+    if (!firestore) throw new Error('Firebase chưa được cấu hình.')
     const snapshot = await getDocFromServer(doc(firestore, 'memberships', actor.actorId))
     if (!snapshot.exists() || !isValidEnaOwnerMembership(actor, actor.actorId, snapshot.data())) {
       throw new Error('Membership Owner không còn hợp lệ hoặc không thuộc salon hiện tại. ENA đã chặn yêu cầu này.')
