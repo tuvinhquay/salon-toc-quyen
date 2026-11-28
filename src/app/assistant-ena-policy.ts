@@ -7,7 +7,7 @@ export type OwnerMembershipSnapshot = { uid?: unknown; salonId?: unknown; role?:
 /** Local context is only a hint; a server-read membership is the authority for each ENA request. */
 export function assertEnaOwnerActor(actor: ActorContext, authenticatedUid: string | null | undefined): void {
   if (!authenticatedUid || authenticatedUid !== actor.actorId || !actor.salonId.trim() || !actor.deviceId.trim()) {
-    throw new Error('ENA không xác minh được tài khoản Owner của phiên hiện tại. Vui lòng đăng nhập lại.')
+    throw new Error('ENA không xác minh được quyền Owner của phiên hiện tại. Vui lòng đăng nhập lại.')
   }
 }
 
