@@ -20,11 +20,16 @@ describe('ENA owner boundary', () => {
 
 describe('ENA membership revalidation', () => {
   const activeOwner = { uid: 'owner-a', salonId: 'salon-a', role: 'owner', status: 'active' }
-  it('accepts only the exact active Owner membership for this salon and UID', () => {
+  it('accepts the active Owner membership for this salon and UID', () => {
     expect(isValidEnaOwnerMembership(actor, 'owner-a', activeOwner)).toBe(true)
     expect(isValidEnaOwnerMembership(actor, 'owner-b', activeOwner)).toBe(false)
     expect(isValidEnaOwnerMembership(actor, 'owner-a', { ...activeOwner, salonId: 'salon-b' })).toBe(false)
     expect(isValidEnaOwnerMembership(actor, 'owner-a', { ...activeOwner, status: 'revoked' })).toBe(false)
     expect(isValidEnaOwnerMembership(actor, 'owner-a', { ...activeOwner, role: 'employee' })).toBe(false)
+    expect(isValidEnaOwnerMembership(actor, 'owner-a', { ...activeOwner, uid: 'owner-b' })).toBe(false)
+  })
+  it('supports older membership documents without a redundant uid field', () => {
+    const { uid: _uid, ...legacyMembership } = activeOwner
+    expect(isValidEnaOwnerMembership(actor, 'owner-a', legacyMembership)).toBe(true)
   })
 })
