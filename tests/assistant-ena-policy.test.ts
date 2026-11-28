@@ -29,7 +29,7 @@ describe('ENA membership revalidation', () => {
     expect(isValidEnaOwnerMembership(actor, 'owner-a', { ...activeOwner, uid: 'owner-b' })).toBe(false)
   })
   it('supports older membership documents without a redundant uid field', () => {
-    const { uid: _uid, ...legacyMembership } = activeOwner
+    const legacyMembership = { salonId: 'salon-a', role: 'owner', status: 'active' }
     expect(isValidEnaOwnerMembership(actor, 'owner-a', legacyMembership)).toBe(true)
   })
 })
