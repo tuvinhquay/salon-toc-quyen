@@ -12,7 +12,9 @@ export function assertEnaOwnerActor(actor: ActorContext, authenticatedUid: strin
 export function isValidEnaOwnerMembership(actor: ActorContext, authenticatedUid: string, membership: OwnerMembershipSnapshot | undefined): boolean {
   return Boolean(
     membership &&
-    membership.uid === authenticatedUid &&
+    // Membership document ID is memberships/{authenticatedUid}; older valid
+    // records may not contain a redundant uid field. If present, it must match.
+    (membership.uid === undefined || membership.uid === authenticatedUid) &&
     authenticatedUid === actor.actorId &&
     membership.salonId === actor.salonId &&
     membership.role === 'owner' &&
