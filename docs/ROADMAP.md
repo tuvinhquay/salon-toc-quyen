@@ -348,3 +348,11 @@ Nghiệp vụ thật; validation; error handling; tenant isolation; audit trail;
 - Bổ sung topic Hướng dẫn & giới thiệu về nơi lưu dữ liệu, test intent routing, test membership scope, cập nhật SECURITY_MODEL và AI permission docs.
 - Giới hạn bảo mật được ghi rõ: device-by-device trusted approval/revocation chưa được server-enforce; cùng tài khoản Owner đăng nhập thiết bị mới vẫn được membership gate. Không tuyên bố chặn thiết bị lạ hoàn toàn.
 - Chưa merge/deploy; cần CI, review diff và Owner acceptance. Phase 48 chưa hoàn tất toàn bộ yêu cầu device approval; đây là hardening membership + natural Q&A.
+
+
+## Phase 50 — Employee App UI foundation — 2026-11-29
+- Branch: `phase-50-employee-app-ui-and-shared-workflow`, based on Phase 49; Phase 49 remains a prerequisite. No merge/deploy.
+- User approved developing the employee app in a new branch of the existing repository first, with a later split into two apps after shared data/auth/sync contracts are stable.
+- Added an Owner-authenticated, read-only `/employee-preview` with the two-item staff navigation, lavender/plum glass UI, customer/catalog search, draft service/product ticket, tax preview and employee-filtered stats.
+- This is a UI foundation only. Employee Google registration/join request/Owner approval, employee permission enforcement, customer writes, invoice issuance/stock deduction and real sync ACK are not implemented by this scaffold. See `docs/EMPLOYEE_APP_PHASE50.md` and session log.
+- CI and Android/Termux acceptance pending.
