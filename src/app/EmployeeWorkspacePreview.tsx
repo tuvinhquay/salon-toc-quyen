@@ -121,7 +121,7 @@ export function EmployeeWorkspacePreview() {
   const customerCount = new Set(periodInvoices.map(item => item.invoice.customerId ?? item.invoice.customerNameSnapshot)).size
   const buckets = makeBuckets(period, now)
   const chartValues = buckets.map(bucket => {
-    const amount = periodInvoices.reduce((sum, item) => sum + item.lines.filter(line => dateBucket(new Date(item.invoice.issuedAt), period) === bucket.key).reduce((n, line) => n + line.totalVnd, 0), 0)
+    const amount = periodInvoices.reduce((sum, item) => sum + (dateBucket(new Date(item.invoice.issuedAt), period) === bucket.key ? item.lines.reduce((n, line) => n + line.totalVnd, 0) : 0), 0)
     return { ...bucket, amount }
   })
   const maxChart = Math.max(1, ...chartValues.map(x => x.amount))
