@@ -2,8 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Fingerprint, LockKeyhole, Mail, Scissors, ShieldCheck, Sparkles, UserRound, Users, WalletCards, X } from 'lucide-react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { firebaseAuth, firebaseConfigured } from './firebase'
-
-type View = 'welcome' | 'join'
 const benefits = [
   { icon: CalendarDays, title: 'Lịch làm việc', text: 'Ca làm, lịch hẹn và công việc được phân công.' },
   { icon: Users, title: 'Khách hàng', text: 'Thông tin cần thiết để phục vụ khách đúng quyền hạn.' },
