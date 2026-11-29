@@ -1,37 +1,25 @@
 # TÓC QUYỀN — Employee App
 
-This directory is an independent application boundary. It has its own HTML entry,
-React entrypoint, Vite configuration, TypeScript configuration, dependencies and UI.
-It does not import Owner App modules or render inside the Owner AuthGate/RouterProvider.
+Independent React/Vite application under `employee-app/`. It has a separate entrypoint,
+build output and UI; it does not import Owner UI, OwnerContext, AuthGate or Owner router.
 
 ## Run locally
 
-From the repository root:
+From the repository root: `cd employee-app && npm install && npm run dev`.
+Vite uses port 5180 (strict) and reads the root ignored `.env.local` during this
+same-repository phase. Only public `VITE_FIREBASE_*` web configuration values are read.
+Never put service-account credentials or private keys in Vite environment variables.
 
-```sh
-cd employee-app
-npm install
-npm run dev
-```
+## Phase 52
 
-Vite listens on `http://localhost:5180` and fails rather than silently selecting a
-different port. Production output is written to `employee-app/dist`.
+- Premium responsive employee sign-in and salon-join entry UI.
+- Google popup authentication through Firebase Authentication when root `.env.local`
+  contains the required public Firebase web config.
+- After sign-in, the UI shows the Google identity and a salon-code entry form.
+- The salon-code form is intentionally not connected to Firestore yet. It displays an
+  explicit notice and does not claim to submit a request. Join requests and Owner
+  approval are later phases.
+- No salon data is loaded and no employee membership is granted in this phase.
 
-## Current phase boundary
-
-Phase 51 establishes the independent application shell only. It does not yet provide
-Google sign-in, employee membership, join requests, Owner approval, salon data access,
-writes, or device synchronization. The UI deliberately does not simulate those actions.
-
-## Security and integration rules
-
-- Never import Owner React components, OwnerContext, AuthGate, or Owner router here.
-- Do not expose salon data until the employee identity and active employee membership
-  have been verified by trusted server-side rules.
-- A client-side role check is not authorization. Firestore Rules must enforce tenant
-  and employee permissions.
-- Employee and Owner local databases are not automatically synchronized. A separately
-  designed, authenticated sync protocol is required.
-- Keep employee-only secrets/configuration out of the Owner environment and never commit
-  API keys or debug tokens.
-- Shared data contracts must be explicit and reviewed; do not couple the app to Owner UI.
+Successful Google authentication identifies a user only. It does not authorize access
+to a salon. Trusted membership approval and Firestore Rules must enforce access.
