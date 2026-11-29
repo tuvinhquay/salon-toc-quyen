@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Bell, ChartNoAxesCombined, CheckCircle2, ChevronDown, Clock3, FileText, Package, Plus, Printer, Search, ShieldAlert, Scissors, UserPlus, Users, Wifi, X } from 'lucide-react'
+import { ArrowUpRight, Bell, ChartNoAxesCombined, CheckCircle2, Clock3, FileText, Package, Plus, Printer, Search, ShieldAlert, Scissors, UserPlus, Users, Wifi, X } from 'lucide-react'
 import { useOwnerContext } from '../auth/OwnerContext'
 import { listCustomers, listEmployees, listInvoices, listProducts, listServices, listTaxPolicies } from '../db/repositories'
 import type { Customer, Employee, Invoice, Product, Service, TaxPolicy } from '../db/types'
