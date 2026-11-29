@@ -1,0 +1,38 @@
+name: Employee App
+
+on:
+  push:
+    branches:
+      - phase-51-employee-app-independent-foundation
+    paths:
+      - 'employee-app/**'
+      - '.github/workflows/employee-app.yml'
+  pull_request:
+    branches:
+      - phase-51-employee-app-independent-foundation
+    paths:
+      - 'employee-app/**'
+      - '.github/workflows/employee-app.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  employee-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: employee-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Employee App dependencies
+        run: npm install --no-audit --no-fund
+      - name: Typecheck Employee App
+        run: npm run typecheck
+      - name: Build Employee App
+        run: npm run build
