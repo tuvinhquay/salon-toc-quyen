@@ -37,7 +37,7 @@ function makeBuckets(period: Period, now: Date) {
     const start = Math.floor(now.getMonth() / 3) * 3
     return Array.from({ length: now.getMonth() - start + 1 }, (_, i) => { const d = new Date(now.getFullYear(), start + i, 1); return { key: d.toLocaleDateString('vi-VN', { month: 'short' }), label: d.toLocaleDateString('vi-VN', { month: 'short' }) } })
   }
-  return Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), i, 1); return { key: d.toLocaleDateString('vi-VN', { month: 'short' }), label: d.toLocaleDateString('vi-VN', { month: 'short' }) } )
+  return Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), i, 1); return { key: d.toLocaleDateString('vi-VN', { month: 'short' }), label: d.toLocaleDateString('vi-VN', { month: 'short' }) } })
 }
 function inPeriod(value: string, period: Period, now: Date) {
   const d = new Date(value)
