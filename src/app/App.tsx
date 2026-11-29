@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Database, LogOut, Scissors, ShieldCheck, WifiOff } from 'lucide-react'
+import { Database, LogOut, Scissors, ShieldCheck, Users, WifiOff } from 'lucide-react'
 import { navigation } from './navigation'
 import type { NavigationItem } from './navigation'
 import { useAuth } from '../auth/AuthProvider'
