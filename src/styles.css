@@ -350,3 +350,18 @@ html,body{background:#031c17;color:#f8f4e8}
  .assistant-status-row .subtle-button{min-height:34px}
  .assistant-extra-panel>summary{padding:10px 12px}
 }
+
+/* Phase 53 — Termux LAN connection health panel */
+.termux-connection-panel{margin:0 0 14px;border:1px solid rgba(216,190,142,.24);border-radius:15px;background:linear-gradient(135deg,rgba(255,255,255,.54),rgba(235,229,248,.24));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 26px rgba(30,23,40,.07);color:inherit;overflow:hidden}
+.termux-connection-panel>summary{display:flex;align-items:center;gap:9px;padding:11px 14px;cursor:pointer;list-style:none;font-size:12px;font-weight:700}
+.termux-connection-panel>summary::-webkit-details-marker{display:none}
+.termux-connection-panel>summary svg:last-child{margin-left:auto;color:#8a7a9d}
+.termux-connection-panel>summary .termux-status-ok{color:#23845c}
+.termux-connection-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:0 14px 13px}
+.termux-connection-body label{grid-column:1/-1;color:#7b6c84;font-size:10px}
+.termux-connection-body input{min-width:0;width:100%;border:1px solid rgba(90,70,110,.2);border-radius:9px;background:rgba(255,255,255,.65);padding:9px 11px;color:inherit;font-size:12px}
+.termux-connection-body button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(186,153,104,.4);border-radius:9px;padding:8px 11px;background:rgba(222,202,160,.4);color:inherit;font-size:11px;font-weight:700}
+.termux-connection-body button:disabled{opacity:.6}
+.termux-connection-result{grid-column:1/-1;display:flex;align-items:flex-start;gap:7px;margin:0;font-size:11px;line-height:1.5}
+.termux-connection-result.success{color:#24764f}.termux-connection-result.error{color:#b23e49}
+@media(max-width:600px){.termux-connection-body{grid-template-columns:1fr}.termux-connection-body button{min-height:38px}}
