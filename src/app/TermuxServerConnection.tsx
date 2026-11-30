@@ -48,11 +48,12 @@ export function TermuxServerConnection() {
   }
 
   useEffect(() => {
-    if (!pair?.token) return
+    const token = pair?.token
+    if (!token) return
     let cancelled = false
     async function poll() {
       try {
-        const response = await fetch(url + '/api/pair/messages', { headers: { Authorization: 'Bearer ' + pair.token } })
+        const response = await fetch(url + '/api/pair/messages', { headers: { Authorization: 'Bearer ' + token } })
         if (!response.ok) return
         const data = await response.json() as { messages?: PairMessage[] }
         if (!cancelled && data.messages?.length) setInbox(previous => [...previous, ...data.messages!].slice(-20))
