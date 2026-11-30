@@ -17,6 +17,7 @@ Status: Draft; awaiting local Termux and two-phone acceptance.
 
 - Added a dependency-free Node HTTP server for Termux on port 8787, bound to 0.0.0.0.
 - Added non-sensitive `GET /health` and `GET /api/health` endpoints.
+- Added short-lived Owner-created pairing code, one-time Employee join, bearer-token test-message relay, and two-way Owner ACK.
 - Added separate Owner and Employee connection panels that save each device's LAN server URL locally and verify service identity/protocol.
 - Added responsive glass-style connection panel presentation.
 - Added Node tests for health response and non-existent data relay route.
@@ -26,11 +27,11 @@ Status: Draft; awaiting local Termux and two-phone acceptance.
 
 - No join request persistence or Owner approval.
 - No employee membership creation.
-- No business data API, relay, upload/download, ACK, or synchronization.
+- No business data API, upload/download, ACK/cursor or salon synchronization. The only relay is a short-lived test-message channel.
 - No Firestore Rules expansion.
 - No claim that salon data is shared across devices.
 
-The health endpoint intentionally exposes no salon data. Do not port-forward this server or expose it to the public internet.
+The health endpoint intentionally exposes no salon data. The pairing relay only accepts bounded test messages and keeps them in RAM for the temporary session. Do not send salon/customer data or port-forward this server to the public internet.
 
 ## Next
 
