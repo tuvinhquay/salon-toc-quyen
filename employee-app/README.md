@@ -28,5 +28,6 @@ to a salon. Trusted membership approval and Firestore Rules must enforce access.
 
 - Employee App has a separate connection panel for the Termux server URL.
 - The health check stores the server URL locally on this device and verifies the expected service/protocol.
-- This checks network reachability only; it does not submit salon join requests or sync salon data.
+- Owner can create a temporary pairing code; Employee joins and sends a test ping, then receives Owner ACK through the Termux relay.
+- Pairing is a 15-minute in-memory test session only. It does not submit salon join requests, grant membership, or sync salon data.
 - Enter the same Termux Wi-Fi address used in the Owner App, such as `http://192.168.1.20:8787`.
