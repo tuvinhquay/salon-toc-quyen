@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - phase-51-employee-app-independent-foundation
+      - phase-52-employee-premium-entry-and-google-auth
+      - phase-53-termux-lan-connection-health
     paths:
       - 'employee-app/**'
       - '.github/workflows/employee-app.yml'
