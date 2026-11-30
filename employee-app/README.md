@@ -23,3 +23,10 @@ Never put service-account credentials or private keys in Vite environment variab
 
 Successful Google authentication identifies a user only. It does not authorize access
 to a salon. Trusted membership approval and Firestore Rules must enforce access.
+
+## Phase 53 — Termux LAN connectivity
+
+- Employee App has a separate connection panel for the Termux server URL.
+- The health check stores the server URL locally on this device and verifies the expected service/protocol.
+- This checks network reachability only; it does not submit salon join requests or sync salon data.
+- Enter the same Termux Wi-Fi address used in the Owner App, such as `http://192.168.1.20:8787`.
