@@ -26,3 +26,11 @@
 .lan-connect-status{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:11px;line-height:1.6}
 .lan-connect-status.success{color:#9ee0ba}.lan-connect-status.error{color:#ffb0b7}
 @media(max-width:700px){.lan-connect-card{padding:16px}.lan-connect-form{grid-template-columns:1fr}.lan-connect-form button{min-height:42px}}
+
+.lan-pair-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.lan-pair-form input{min-width:0;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,7,15,.48);color:#f4edf9;font-size:12px;letter-spacing:.08em}
+.lan-pair-form input::placeholder{color:#82778f}
+.lan-pair-form button{padding:0 13px;border:1px solid rgba(226,201,153,.35);border-radius:10px;background:rgba(220,195,150,.18);color:#f1e4c9;font-size:11px;font-weight:700}
+.lan-pair-form button:disabled{opacity:.5}
+.lan-pair-note{display:block;margin-top:10px;color:#a99eb9;font-size:10px;line-height:1.6}
+@media(max-width:700px){.lan-pair-form{grid-template-columns:1fr}.lan-pair-form button{min-height:40px}}
