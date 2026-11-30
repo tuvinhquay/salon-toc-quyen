@@ -365,3 +365,8 @@ html,body{background:#031c17;color:#f8f4e8}
 .termux-connection-result{grid-column:1/-1;display:flex;align-items:flex-start;gap:7px;margin:0;font-size:11px;line-height:1.5}
 .termux-connection-result.success{color:#24764f}.termux-connection-result.error{color:#b23e49}
 @media(max-width:600px){.termux-connection-body{grid-template-columns:1fr}.termux-connection-body button{min-height:38px}}
+
+.termux-pair-box{grid-column:1/-1;display:grid;gap:5px;padding:12px;border:1px solid rgba(195,159,103,.32);border-radius:11px;background:rgba(225,205,166,.16)}
+.termux-pair-box b,.termux-pair-box small,.termux-pair-note{font-size:10px;line-height:1.55;color:#84758e}
+.termux-pair-box strong{font-size:23px;letter-spacing:.16em;color:#6f4c82}
+.termux-pair-note{grid-column:1/-1}
