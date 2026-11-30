@@ -29,12 +29,18 @@ Allow the Android/Termux network permission and keep Termux awake during the tes
 
 ## Phase 53 API
 
-- `GET /health`
-- `GET /api/health`
+- `GET /health` — non-sensitive health/protocol response
+- `POST /api/pair/create` — Owner creates a 12-hex-character one-use code
+- `POST /api/pair/join` — Employee joins using the code; code cannot be reused
+- `POST /api/pair/message` — sends a short test signal to the paired app
+- `GET /api/pair/messages` — reads and clears the caller's test-message queue
+- `POST /api/pair/close` — closes the temporary pairing
 
-Only a non-sensitive health response is implemented. There are deliberately no data,
-membership, approval, or relay endpoints in this phase. Do not expose this server to
-the public internet or configure router port forwarding.
+Pair tokens are random bearer capabilities, expire after 15 minutes, and pairing/message
+state exists only in server RAM. The relay is for test messages only, has bounded message
+length/queue, and is not salon membership or authorization. Do not send customer, invoice,
+employee personal or other salon data. Do not expose this server to the public internet or
+configure router port forwarding.
 
 ## Test
 
@@ -42,6 +48,7 @@ the public internet or configure router port forwarding.
 npm run termux:server:test
 ```
 
-A successful health check means the app can reach the Termux process; it does **not**
-mean salon data is synchronized. The next phase must add authenticated membership and
-Owner-approved device access before encrypted relay endpoints are enabled.
+A successful paired test means the Owner and Employee browser clients exchanged a
+message through Termux. It does **not** mean salon data is synchronized or either user
+has salon membership. The next phase must add Firestore-enforced membership and Owner
+approval before business-data endpoints can be designed.
