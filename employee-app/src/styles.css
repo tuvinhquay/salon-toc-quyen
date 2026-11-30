@@ -12,3 +12,25 @@
 @media(max-width:900px){.hero-layout{grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:34px}.hero-copy h1{font-size:clamp(42px,6vw,58px)}.card-content{padding:31px 27px 23px}.bottom-strip{gap:5px}.bottom-strip>div{padding:8px 5px}}
 @media(max-width:700px){.employee-app{padding:0 20px}.employee-header{height:72px}.brand-emblem{width:39px;height:39px}.secure-chip{padding:8px 10px;font-size:9px}.hero-layout{grid-template-columns:1fr;gap:30px;padding:48px 0 38px}.hero-copy h1{font-size:clamp(43px,11vw,62px)}.hero-description{font-size:13px}.benefit-list{margin-top:28px;gap:8px}.benefit{padding:10px 12px}.benefit-icon{width:36px;height:36px;flex-basis:36px}.auth-card{max-width:480px;width:100%;margin:0 auto}.card-content{padding:29px 25px 22px}.card-symbol,.signed-in-avatar{margin-top:21px}.card-content h2{font-size:34px}.bottom-strip{grid-template-columns:1fr;gap:3px;padding:14px 0}.bottom-strip>div{padding:7px 4px}.employee-footer{font-size:7px}}
 @media(max-width:360px){.employee-app{padding:0 15px}.secure-chip{font-size:0}.secure-chip svg{width:18px;height:18px}.card-content{padding:25px 19px 20px}.hero-copy h1{font-size:42px}}
+
+/* Phase 53 — responsive glass LAN connection panel */
+.lan-connect-card{position:relative;margin:0 0 28px;padding:20px;border:1px solid rgba(220,199,247,.18);border-radius:18px;background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(150,112,194,.055));backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 16px 45px rgba(0,0,0,.18)}
+.lan-connect-heading{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.lan-connect-icon{display:grid;place-items:center;width:39px;height:39px;border:1px solid rgba(224,199,151,.3);border-radius:12px;background:rgba(222,195,147,.1);color:var(--gold)}
+.lan-connect-heading>div{display:grid;gap:5px}.lan-connect-heading strong{font-size:13px;font-weight:700}.lan-connect-heading small{color:#a99eb9;font-size:10px;line-height:1.5}
+.lan-connect-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+.lan-connect-form input{min-width:0;height:44px;padding:0 13px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,7,15,.48);color:#f4edf9;font-size:12px}
+.lan-connect-form input::placeholder{color:#82778f}
+.lan-connect-form button{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 15px;border:1px solid rgba(226,201,153,.35);border-radius:10px;background:linear-gradient(110deg,rgba(220,195,150,.22),rgba(184,155,220,.16));color:#f1e4c9;font-size:11px;font-weight:700}
+.lan-connect-form button:disabled{opacity:.6}
+.lan-connect-status{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:11px;line-height:1.6}
+.lan-connect-status.success{color:#9ee0ba}.lan-connect-status.error{color:#ffb0b7}
+@media(max-width:700px){.lan-connect-card{padding:16px}.lan-connect-form{grid-template-columns:1fr}.lan-connect-form button{min-height:42px}}
+
+.lan-pair-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.lan-pair-form input{min-width:0;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,7,15,.48);color:#f4edf9;font-size:12px;letter-spacing:.08em}
+.lan-pair-form input::placeholder{color:#82778f}
+.lan-pair-form button{padding:0 13px;border:1px solid rgba(226,201,153,.35);border-radius:10px;background:rgba(220,195,150,.18);color:#f1e4c9;font-size:11px;font-weight:700}
+.lan-pair-form button:disabled{opacity:.5}
+.lan-pair-note{display:block;margin-top:10px;color:#a99eb9;font-size:10px;line-height:1.6}
+@media(max-width:700px){.lan-pair-form{grid-template-columns:1fr}.lan-pair-form button{min-height:40px}}

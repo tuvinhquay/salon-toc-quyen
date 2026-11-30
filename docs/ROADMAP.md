@@ -348,3 +348,43 @@ Nghiệp vụ thật; validation; error handling; tenant isolation; audit trail;
 - Bổ sung topic Hướng dẫn & giới thiệu về nơi lưu dữ liệu, test intent routing, test membership scope, cập nhật SECURITY_MODEL và AI permission docs.
 - Giới hạn bảo mật được ghi rõ: device-by-device trusted approval/revocation chưa được server-enforce; cùng tài khoản Owner đăng nhập thiết bị mới vẫn được membership gate. Không tuyên bố chặn thiết bị lạ hoàn toàn.
 - Chưa merge/deploy; cần CI, review diff và Owner acceptance. Phase 48 chưa hoàn tất toàn bộ yêu cầu device approval; đây là hardening membership + natural Q&A.
+
+
+# Phase 53 — Termux LAN connection health foundation
+
+Date: 2026-11-30
+Branch: `phase-53-termux-lan-connection-health`
+Base: Phase 52 Employee App Google sign-in
+Status: Draft; awaiting local Termux and two-phone acceptance.
+
+## Audit findings
+
+- Employee App currently authenticates Google through Firebase Authentication only.
+- The salon code form is a UI placeholder; it does not send a join request.
+- Owner business records are local-first in IndexedDB and are not currently relayed.
+- Existing Firestore Rules only allow the Owner's own membership read and Owner salon creation/read; other collection access is denied.
+- Existing encrypted sync packet helpers are crypto/protocol primitives, not an implemented transport or outbox.
+
+## Implemented in Phase 53
+
+- Added a dependency-free Node HTTP server for Termux on port 8787, bound to 0.0.0.0.
+- Added non-sensitive `GET /health` and `GET /api/health` endpoints.
+- Added temporary Owner-created pairing code, one-use Employee join, and two-way test-message relay.
+- Added separate Owner and Employee connection panels that save each device's LAN server URL locally, verify service identity/protocol, and exchange EMPLOYEE_PING / OWNER_ACK.
+- Added responsive glass-style connection panel presentation.
+- Added Node tests for health response and non-existent data relay route.
+- Added npm scripts and CI branch coverage.
+
+## Explicitly not implemented
+
+- No join request persistence or Owner approval.
+- No employee membership creation.
+- No business data API, upload/download, ACK/cursor or salon synchronization. Only temporary test-message relay is implemented.
+- No Firestore Rules expansion.
+- No claim that salon data is shared across devices.
+
+The health endpoint intentionally exposes no salon data. The pairing relay is RAM-only, expires after 15 minutes and carries test messages only. Do not send salon data or port-forward this server to the public internet.
+
+## Next
+
+Phase 54 should implement secure Owner-issued salon invitation and employee join request with Firestore Rules enforcing UID, salonId, role and status; Owner approval must create the employee membership atomically. Phase 55+ can then design device approval and encrypted relay, after the membership flow is tested.
