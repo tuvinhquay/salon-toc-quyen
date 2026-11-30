@@ -65,11 +65,12 @@ export function TermuxServerConnection() {
   }, [pair?.token, url])
 
   async function sendOwnerAck() {
-    if (!pair?.token) return
+    const token = pair?.token
+    if (!token) return
     setReplyBusy(true)
     setError('')
     try {
-      const response = await fetch(url + '/api/pair/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pair.token }, body: JSON.stringify({ message: 'OWNER_ACK' }) })
+      const response = await fetch(url + '/api/pair/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ message: 'OWNER_ACK' }) })
       if (!response.ok) throw new Error('Chưa gửi được phản hồi tới Employee.')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không gửi được phản hồi.')
