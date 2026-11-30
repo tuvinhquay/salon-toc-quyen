@@ -14,6 +14,7 @@ import { SettingsPage } from './SettingsPage'
 import { DashboardPage as MetricsDashboardPage } from './DashboardPage'
 import { AppointmentsPage, WorkflowPage } from './AppointmentWorkflow'
 import { GuidePage } from './GuidePage'
+import { TermuxServerConnection } from './TermuxServerConnection'
 
 function DashboardPage(){return <MetricsDashboardPage/>}
 function ModulePage({item}:{item:NavigationItem}){if(item.to==='/guide')return <GuidePage/>;if(item.to==='/settings')return <SettingsPage/>;if(item.to==='/customers')return <CustomersPage/>;if(item.to==='/services')return <ServicesPage/>;if(item.to==='/appointments')return <AppointmentsPage/>;if(item.to==='/workflow')return <WorkflowPage/>;if(item.to==='/employees')return <EmployeesPage/>;if(item.to==='/inventory')return <InventoryPage/>;if(item.to==='/pos')return <PosPage/>;if(item.to==='/reports')return <ReportsPage/>;if(item.to==='/devices')return <DevicesPage/>;if(item.to==='/backup')return <BackupPage/>;if(item.to==='/assistant')return <AssistantPage/>;const Icon=item.Icon;return <section className="module-page"><div className="module-symbol"><Icon size={28}/></div><small>OWNER WORKSPACE · MODULE ROADMAP</small><h2>{item.label}</h2><p>{item.description}</p><span className="module-status">Chưa triển khai</span><div className="notice"><ShieldCheck/><div><b>Module chưa được kích hoạt</b><p>Chức năng này chỉ mở sau khi nghiệp vụ, phân quyền và kiểm thử tương ứng hoàn tất. Không có dữ liệu demo hoặc thao tác giả.</p></div></div></section>}
@@ -42,7 +43,7 @@ function RootLayout(){
      <button type="button" className="account-logout-button" onClick={()=>void logOut()}><LogOut size={15}/> Đăng xuất</button>
     </div>
    </header>
-   <div className="content">{authError&&<p className="form-error" role="alert">{authError}</p>}<Outlet/></div>
+   <div className="content">{authError&&<p className="form-error" role="alert">{authError}</p>}<TermuxServerConnection/><Outlet/></div>
   </section>
   <FloatingAssistant/>
  </main>
