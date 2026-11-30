@@ -55,7 +55,7 @@ export function EmployeeApp() {
 
   function handleJoinSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setNotice('Mã salon đã được nhập trên thiết bị này. Chức năng gửi yêu cầu và chờ Owner duyệt sẽ được kết nối ở Phase 53–54; hiện tại chưa gửi dữ liệu lên máy chủ.')
+    setNotice('Mã salon đã được nhập trên thiết bị này. Chức năng gửi yêu cầu và chờ Owner duyệt sẽ được triển khai ở Phase 54; hiện tại chưa gửi dữ liệu lên máy chủ.')
   }
 
   return (
