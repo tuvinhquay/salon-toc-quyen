@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Fingerprint, LockKeyhole, Mail, Scissors, ShieldCheck, Sparkles, UserRound, Users, WalletCards, X } from 'lucide-react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { firebaseAuth, firebaseConfigured } from './firebase'
+import { EmployeeTermuxConnection } from './EmployeeTermuxConnection'
 const benefits = [
   { icon: CalendarDays, title: 'Lịch làm việc', text: 'Ca làm, lịch hẹn và công việc được phân công.' },
   { icon: Users, title: 'Khách hàng', text: 'Thông tin cần thiết để phục vụ khách đúng quyền hạn.' },
@@ -96,6 +97,7 @@ export function EmployeeApp() {
           </div>
         </section>
       </section>
+      <EmployeeTermuxConnection />
       <section className="bottom-strip">
         <div><span className="strip-icon"><Sparkles size={18} /></span><span><strong>Đơn giản trong từng thao tác</strong><small>Thiết kế dành cho nhân viên trên điện thoại và máy tính.</small></span></div>
         <div><span className="strip-icon"><CircleHelp size={18} /></span><span><strong>Chưa có mã salon?</strong><small>Liên hệ chủ tiệm để nhận mã tham gia.</small></span></div>
