@@ -1,4 +1,6 @@
 import { createServer } from 'node:http'
+import process from 'node:process'
+import { log } from 'node:console'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 
@@ -40,10 +42,10 @@ export function createTermuxServer() {
 export function startTermuxServer() {
   const server = createTermuxServer()
   server.listen(SERVER_PORT, '0.0.0.0', () => {
-    console.log('TÓC QUYỀN local test server')
-    console.log(`Listening: http://0.0.0.0:${SERVER_PORT}`)
-    console.log(`Health:    http://<TERMUX_WIFI_IP>:${SERVER_PORT}/health`)
-    console.log('Only the non-sensitive health endpoint is enabled in Phase 53.')
+    log('TÓC QUYỀN local test server')
+    log(`Listening: http://0.0.0.0:${SERVER_PORT}`)
+    log(`Health:    http://<TERMUX_WIFI_IP>:${SERVER_PORT}/health`)
+    log('Only the non-sensitive health endpoint is enabled in Phase 53.')
   })
   return server
 }
