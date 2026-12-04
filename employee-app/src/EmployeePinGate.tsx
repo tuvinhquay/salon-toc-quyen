@@ -71,12 +71,14 @@ type EmployeePinGateProps = {
 
 export function EmployeePinGate({ userId, onForgotPin, children }: EmployeePinGateProps) {
   const [mode, setMode] = useState<GateMode>('loading')
+  const [checkedUserId, setCheckedUserId] = useState<string | null>(null)
   const [pin, setPin] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    setCheckedUserId(userId)
     if (!userId) {
       setMode('open')
       return
@@ -164,7 +166,9 @@ export function EmployeePinGate({ userId, onForgotPin, children }: EmployeePinGa
     }
   }
 
-  if (!userId || mode === 'open') return <>{children}</>
+  if (!userId) return <>{children}</>
+  if (checkedUserId !== userId) return <div className="employee-pin-screen"><section className="employee-pin-card"><div className="employee-pin-kicker"><ShieldCheck size={14} /> TÓC QUYỀN · BẢO MẬT THIẾT BỊ</div><h1>Đang kiểm tra bảo mật</h1><p>Vui lòng chờ trong giây lát.</p></section></div>
+  if (mode === 'open') return <>{children}</>
 
   return (
     <div className="employee-pin-screen" role="dialog" aria-modal="true" aria-labelledby="employee-pin-title">
