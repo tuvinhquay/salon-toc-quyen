@@ -31,3 +31,11 @@ to a salon. Trusted membership approval and Firestore Rules must enforce access.
 - Owner can create a temporary pairing code; Employee joins and sends a test ping, then receives Owner ACK through the Termux relay.
 - Pairing is a 15-minute in-memory test session only. It does not submit salon join requests, grant membership, or sync salon data.
 - Enter the same Termux Wi-Fi address used in the Owner App, such as `http://192.168.1.20:8787`.
+
+## Phase 54 — Device PIN protection and persistence audit
+
+- After Google authentication, each device/account must create a six-digit PIN or unlock with its existing PIN.
+- The PIN verifier is stored per Firebase UID on the device using a random salt and PBKDF2-SHA-256; the raw PIN is not stored.
+- The app locks when the page is hidden, when the page is unloaded, and after five minutes without interaction. Forgetting the PIN requires signing out and authenticating with Google again.
+- This is an app-level privacy lock, not a replacement for Android/iOS device security, Firebase authorization, or Firestore Rules.
+- Persistence audit: this phase still has no employee business-data forms, IndexedDB database, or salon-data synchronization. Only Firebase Authentication manages its own auth session, and the Termux server URL is saved in localStorage. The salon-code field is currently a non-submitting UI placeholder. Do not treat this build as a finished employee operations app or claim that salon business records are automatically saved.
