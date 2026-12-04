@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Fing
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { firebaseAuth, firebaseConfigured } from './firebase'
 import { EmployeeTermuxConnection } from './EmployeeTermuxConnection'
+import { EmployeePinGate } from './EmployeePinGate'
 const benefits = [
   { icon: CalendarDays, title: 'Lịch làm việc', text: 'Ca làm, lịch hẹn và công việc được phân công.' },
   { icon: Users, title: 'Khách hàng', text: 'Thông tin cần thiết để phục vụ khách đúng quyền hạn.' },
@@ -59,6 +60,7 @@ export function EmployeeApp() {
   }
 
   return (
+    <EmployeePinGate userId={user?.uid ?? null} onForgotPin={handleSignOut}>
     <main className="employee-app">
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <header className="employee-header">
@@ -105,6 +107,7 @@ export function EmployeeApp() {
       </section>
       <footer className="employee-footer"><span>© TÓC QUYỀN · EMPLOYEE APP</span><span>MADE FOR SALON PROFESSIONALS</span></footer>
     </main>
+    </EmployeePinGate>
   )
 }
 
