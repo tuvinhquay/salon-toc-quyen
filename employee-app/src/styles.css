@@ -34,3 +34,22 @@
 .lan-pair-form button:disabled{opacity:.5}
 .lan-pair-note{display:block;margin-top:10px;color:#a99eb9;font-size:10px;line-height:1.6}
 @media(max-width:700px){.lan-pair-form{grid-template-columns:1fr}.lan-pair-form button{min-height:40px}}
+
+/* Phase 54 — Employee device PIN gate */
+.employee-pin-screen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;background:rgba(10,8,17,.96);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.employee-pin-card{width:min(100%,420px);padding:30px 26px;border:1px solid rgba(220,193,138,.32);border-radius:22px;background:linear-gradient(145deg,#292039,#1c1729 68%,#21192f);box-shadow:0 28px 90px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.1);color:#f8f4ff}
+.employee-pin-icon{width:54px;height:54px;display:grid;place-items:center;margin-bottom:20px;border:1px solid rgba(223,193,138,.45);border-radius:16px;color:#dfc18a;background:rgba(223,193,138,.1)}
+.employee-pin-kicker{display:flex;align-items:center;gap:8px;color:#dfc18a;font-size:9px;font-weight:700;letter-spacing:.17em}
+.employee-pin-card h1{margin:18px 0 10px;font-family:'Playfair Display',serif;font-size:31px;font-weight:500;line-height:1.15}
+.employee-pin-card p{margin:0;color:#bcb4c9;font-size:12px;line-height:1.8}
+.employee-pin-form{display:grid;gap:10px;margin-top:24px}
+.employee-pin-form label{margin-top:5px;color:#dfc18a;font-size:9px;font-weight:700;letter-spacing:.14em}
+.employee-pin-form input{width:100%;height:52px;padding:0 15px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(10,8,17,.65);color:#fff;font-size:20px;letter-spacing:.35em;text-align:center}
+.employee-pin-form input::placeholder{color:#786d85}
+.employee-pin-form button{height:49px;margin-top:8px;border:0;border-radius:12px;background:linear-gradient(110deg,#d9bf91,#ead7b4);color:#211b29;font-size:13px;font-weight:700}
+.employee-pin-form button:disabled{opacity:.5}
+.employee-pin-error{margin-top:14px;padding:11px 12px;border:1px solid #e78b9a55;border-radius:10px;background:#e78b9a12;color:#ffc1ca;font-size:11px;line-height:1.6}
+.employee-pin-reset{display:block;margin:18px auto 0;border:0;background:none;color:#d8c7f4;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.employee-pin-reset:disabled{opacity:.5}
+.employee-pin-card>small{display:block;margin-top:18px;color:#93899f;font-size:9px;line-height:1.6;text-align:center}
+@media(max-width:360px){.employee-pin-card{padding:25px 19px}.employee-pin-card h1{font-size:27px}}
