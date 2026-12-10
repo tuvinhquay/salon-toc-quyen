@@ -7,14 +7,14 @@
 
 ## 1. Decision
 
-Adopt an Owner Multi-Device architecture with an independently running, active-passive server pair.
+Adopt an Owner-primary hub with a replicated standby server. Owner devices are eligible hub nodes, but only one Owner device may hold the active-writer lease at a time.
 
-- Every authenticated Owner device (desktop, laptop, iPhone, Android, tablet) is an equal management client for the same salon.
-- Owner devices do not become independent authoritative servers and do not elect an arbitrary phone as the database leader.
-- The primary server is the normal write endpoint.
-- The standby server is continuously available, receives database replication, monitors primary health, and may be promoted only through a controlled failover procedure.
-- Employee devices connect to the service endpoint and are authorized by server-side salon membership and role checks.
-- Existing local-first device storage remains available as an offline cache and durable outbox until an explicit server acknowledgement is received.
+- All authenticated Owner devices (desktop, laptop, iPhone, Android, tablet) can act as management clients and eligible hub nodes for the same salon.
+- One currently reachable Owner device holds a renewable, fenced active-hub lease and is the preferred write endpoint while online.
+- Other Owner devices remain eligible to take over only after the active lease expires and fencing proves the former hub cannot continue writing.
+- A separately hosted standby server continuously receives acknowledged replication and becomes the service endpoint when no Owner hub is available.
+- Employee devices connect through one stable service endpoint; they do not connect to arbitrary Owner devices directly.
+- Existing local-first device storage remains an offline cache and durable outbox until an explicit server acknowledgement is received.
 
 ## 2. Data authority and consistency
 
@@ -28,14 +28,13 @@ Adopt an Owner Multi-Device architecture with an independently running, active-p
 
 ## 3. Failover model
 
-Use active-passive database leadership, not two independent writable databases.
+Use one active writer with a fenced lease. The preferred writer is the active Owner hub; the separately hosted standby server is the fallback writer.
 
-- Primary serves normal writes.
-- Standby continuously replicates from primary.
-- A health monitor detects primary unavailability.
-- Promotion requires a fencing/lease mechanism that prevents the former primary from accepting writes after promotion.
-- The service endpoint routes clients to the active writer.
-- On recovery, the old primary rejoins as a replica and is reconciled before it can accept writes.
+- While an Owner hub is healthy and holds the lease, it serves writes and replicates acknowledged operations to the standby server.
+- Other Owner devices may display and manage the same salon, but cannot independently accept authoritative writes without acquiring the lease.
+- When the Owner hub becomes unreachable, the standby server waits for lease expiry, fences the old hub, then promotes through a controlled procedure.
+- When another Owner device returns, it may reclaim hub priority only through a new lease and reconciliation; no automatic dual-writer mode.
+- When the Owner hub recovers, it rejoins as a replica, reconciles acknowledged operations, and does not resume writes until it safely reacquires the lease.
 - If the system cannot prove that only one writer is active, it must fail closed for writes and preserve client outboxes rather than risk split-brain data corruption.
 
 Failover must publish a clear service state: healthy, degraded, switching, or offline. It must not silently claim zero data loss until the replication acknowledgement policy and measured recovery objectives are defined and tested.
@@ -58,9 +57,9 @@ This ADR is an additive target architecture. It does not authorize a rewrite or 
 - Add regression tests before touching shared business logic.
 - Define API contracts and operation envelope without changing runtime behavior.
 
-### Phase 55B — Isolated server skeleton
+### Phase 55B — Owner hub and standby service skeleton
 - Add a new server workspace/package in a separate directory.
-- Add health/readiness endpoints and configuration validation only.
+- Add health/readiness endpoints, Owner hub lease/fencing contracts, and standby configuration validation only.
 - No connection to production data and no employee/owner routing changes.
 - Add unit tests and CI checks for the new workspace.
 
@@ -71,7 +70,7 @@ This ADR is an additive target architecture. It does not authorize a rewrite or 
 - Test idempotency, retry, tenant isolation, audit actor identity, and conflict behavior.
 
 ### Phase 55D — Dual-server staging
-- Deploy isolated primary and standby environments with database replication, fencing, backups, observability, and restore drills.
+- Deploy an isolated Owner-hub test node and separately hosted standby with database replication, lease fencing, backups, observability, and restore drills.
 - Run failover tests with synthetic data only.
 - Measure recovery point objective (RPO) and recovery time objective (RTO); do not promise zero data loss without evidence.
 
@@ -100,7 +99,8 @@ No production cutover unless all gates pass:
 
 The following must be measured or explicitly selected; they are not assumed:
 
-- Hosting provider, region, operating budget, and server ownership.
+- Hosting provider, region, operating budget, and ownership of the standby server.
+- Owner hub runtime/availability requirements and supported Owner devices.
 - PostgreSQL deployment and replication topology.
 - Replication acknowledgement policy and resulting RPO/RTO.
 - Authentication method between Firebase ID tokens and the server; server must verify tokens and resolve active salon membership/role on every protected operation.
