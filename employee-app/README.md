@@ -31,3 +31,11 @@ to a salon. Trusted membership approval and Firestore Rules must enforce access.
 - Owner can create a temporary pairing code; Employee joins and sends a test ping, then receives Owner ACK through the Termux relay.
 - Pairing is a 15-minute in-memory test session only. It does not submit salon join requests, grant membership, or sync salon data.
 - Enter the same Termux Wi-Fi address used in the Owner App, such as `http://192.168.1.20:8787`.
+
+## Current security and persistence status
+
+- Employee App does not require an app-level PIN. After Google sign-in, the user proceeds directly to the membership/approval state.
+- Google authentication alone does not grant access. A server-verified salon membership and role check must gate every business-data request.
+- The salon-code field remains a non-submitting placeholder until the server-side join-request and Owner-approval workflow is implemented. It must not claim that a request was sent.
+- The Termux relay remains test-only; no customer, appointment, invoice, inventory, or other salon business data is synchronized through it.
+- Firebase Authentication manages its own auth session; the Termux server URL and salon-code draft are stored locally on this device/account. This local draft is not salon business data.

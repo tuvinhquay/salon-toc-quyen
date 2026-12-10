@@ -14,8 +14,36 @@ export function EmployeeApp() {
   const [authLoading, setAuthLoading] = useState(true)
   const [signingIn, setSigningIn] = useState(false)
   const [salonCode, setSalonCode] = useState('')
+  const [draftLoadedFor, setDraftLoadedFor] = useState<string | null>(null)
+  const userId = user?.uid ?? null
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!userId) {
+      setSalonCode('')
+      setDraftLoadedFor(null)
+      return
+    }
+    try {
+      const savedDraft = localStorage.getItem(`salon.employee.join-code-draft.v1:${userId}`)
+      setSalonCode(savedDraft ?? '')
+    } catch {
+      setError('Không thể đọc bản nháp mã salon đã lưu trên thiết bị.')
+    }
+    setDraftLoadedFor(userId)
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId || draftLoadedFor !== userId) return
+    try {
+      const key = `salon.employee.join-code-draft.v1:${userId}`
+      if (salonCode.trim()) localStorage.setItem(key, salonCode)
+      else localStorage.removeItem(key)
+    } catch {
+      setError('Không thể tự động lưu bản nháp mã salon trên thiết bị.')
+    }
+  }, [userId, draftLoadedFor, salonCode])
 
   useEffect(() => {
     if (!firebaseAuth) { setAuthLoading(false); return }
@@ -59,6 +87,7 @@ export function EmployeeApp() {
   }
 
   return (
+    <> 
     <main className="employee-app">
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <header className="employee-header">
@@ -105,6 +134,7 @@ export function EmployeeApp() {
       </section>
       <footer className="employee-footer"><span>© TÓC QUYỀN · EMPLOYEE APP</span><span>MADE FOR SALON PROFESSIONALS</span></footer>
     </main>
+    </>
   )
 }
 
