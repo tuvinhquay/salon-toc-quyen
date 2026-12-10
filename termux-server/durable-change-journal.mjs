@@ -79,6 +79,7 @@ export class DurableChangeJournal {
           if (existing.sourceDeviceId !== sourceDeviceId ||
               existing.encryptedPayload !== change.encryptedPayload ||
               existing.entityId !== change.entityId || existing.entityType !== change.entityType ||
+              existing.operation !== change.operation || existing.baseRevision !== change.baseRevision ||
               existing.entityRevision !== change.entityRevision) {
             throw new Error('JOURNAL_IDEMPOTENCY_CONFLICT')
           }
@@ -123,18 +124,17 @@ export class DurableChangeJournal {
     })
   }
 
-  async prune({ now = Date.now(), retentionMs = MIN_CHANGE_RETENTION_MS } = {}) {
+  async prune({ now = Date.now(), retentionMs = MIN_CHANGE_RETENTION_MS, fullyReplicatedChangeIds = [] } = {}) {
     return this.#exclusive(async () => {
-      if (!Number.isFinite(now) || !Number.isSafeInteger(retentionMs) || retentionMs < MIN_CHANGE_RETENTION_MS) {
+      if (!Number.isFinite(now) || !Number.isSafeInteger(retentionMs) || retentionMs < MIN_CHANGE_RETENTION_MS ||
+          !Array.isArray(fullyReplicatedChangeIds) || fullyReplicatedChangeIds.some(id => typeof id !== 'string' || !id.trim())) {
         throw new Error('JOURNAL_RETENTION_INVALID')
       }
       const data = await this.#read()
       const cutoff = now - retentionMs
       const before = data.entries.length
-      data.entries = data.entries.filter(entry => {
-        const isAcknowledged = Object.entries(data.acks).some(([key, ids]) => key.startsWith(entry.salonId + ':') && ids.includes(entry.id))
-        return entry.receivedAt > cutoff || !isAcknowledged
-      })
+      const safeToDelete = new Set(fullyReplicatedChangeIds)
+      data.entries = data.entries.filter(entry => entry.receivedAt > cutoff || !safeToDelete.has(entry.id))
       const removed = before - data.entries.length
       if (removed) {
         const retainedIds = new Set(data.entries.map(entry => entry.id))
