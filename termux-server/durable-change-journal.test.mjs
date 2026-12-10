@@ -12,20 +12,23 @@ const change = (id, encryptedPayload = `cipher-${id}`) => ({
 
 async function withJournal(run) {
   const dir = await mkdtemp(join(tmpdir(), 'salon-journal-'))
-  try { await run(new DurableChangeJournal(join(dir, 'journal.json'))) }
+  const path = join(dir, 'journal.json')
+  try { await run(new DurableChangeJournal(path), path) }
   finally { await rm(dir, { recursive: true, force: true }) }
 }
 
 test('journal appends ciphertext only, deduplicates retries, and survives restart', async () => {
-  await withJournal(async journal => {
+  await withJournal(async (journal, path) => {
     const batch = [change('c1'), change('c2')]
     assert.deepEqual(await journal.appendBatch({ salonId: 'salon-a', sourceDeviceId: 'android', changes: batch, now: 1000 }), { inserted: 2, duplicates: 0 })
     assert.deepEqual(await journal.appendBatch({ salonId: 'salon-a', sourceDeviceId: 'android', changes: batch, now: 2000 }), { inserted: 0, duplicates: 2 })
-    const afterRestart = new DurableChangeJournal(journalPathForTest)
+    const afterRestart = new DurableChangeJournal(path)
+    const restored = await afterRestart.readAfter({ salonId: 'salon-a', afterSequence: 0, limit: 10 })
+    assert.equal(restored.length, 2)
+    assert.equal(restored[0].encryptedPayload, 'cipher-c1')
+    assert.equal('fullName' in restored[0], false)
   })
 })
-
-const journalPathForTest = join(tmpdir(), 'not-used-salon-journal.json')
 
 test('journal rejects idempotency key reuse with different ciphertext', async () => {
   await withJournal(async journal => {
@@ -38,7 +41,7 @@ test('journal cursors and acknowledgements are salon-scoped', async () => {
   await withJournal(async journal => {
     await journal.appendBatch({ salonId: 'salon-a', sourceDeviceId: 'pc', changes: [change('a1'), change('a2')], now: 1000 })
     await journal.appendBatch({ salonId: 'salon-b', sourceDeviceId: 'pc', changes: [change('b1')], now: 1000 })
-    const page = await journal.readAfter({ salonId: 'salon-a', afterReceivedAt: 0, limit: 10 })
+    const page = await journal.readAfter({ salonId: 'salon-a', afterSequence: 0, limit: 10 })
     assert.equal(page.length, 2)
     await journal.acknowledge({ salonId: 'salon-a', peerDeviceId: 'iphone', changeIds: ['a1'], now: 2000 })
     await assert.rejects(journal.acknowledge({ salonId: 'salon-a', peerDeviceId: 'iphone', changeIds: ['b1'] }), /ACK_UNKNOWN_CHANGE/)
