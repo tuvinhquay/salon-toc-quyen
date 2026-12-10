@@ -127,14 +127,14 @@ export class DurableChangeJournal {
   async prune({ now = Date.now(), retentionMs = MIN_CHANGE_RETENTION_MS, fullyReplicatedChangeIds = [] } = {}) {
     return this.#exclusive(async () => {
       if (!Number.isFinite(now) || !Number.isSafeInteger(retentionMs) || retentionMs < MIN_CHANGE_RETENTION_MS ||
-          !Array.isArray(fullyReplicatedChangeIds) || fullyReplicatedChangeIds.some(id => typeof id !== 'string' || !id.trim())) {
+          !Array.isArray(fullyReplicatedChangeIds) || fullyReplicatedChangeIds.some(item => !item || typeof item.salonId !== 'string' || !item.salonId.trim() || typeof item.changeId !== 'string' || !item.changeId.trim())) {
         throw new Error('JOURNAL_RETENTION_INVALID')
       }
       const data = await this.#read()
       const cutoff = now - retentionMs
       const before = data.entries.length
-      const safeToDelete = new Set(fullyReplicatedChangeIds)
-      data.entries = data.entries.filter(entry => entry.receivedAt > cutoff || !safeToDelete.has(entry.id))
+      const safeToDelete = new Set(fullyReplicatedChangeIds.map(item => `${item.salonId}: ${item.changeId}`))
+      data.entries = data.entries.filter(entry => entry.receivedAt > cutoff || !safeToDelete.has(`${entry.salonId}: ${entry.id}`))
       const removed = before - data.entries.length
       if (removed) {
         const retainedIds = new Set(data.entries.map(entry => entry.id))
