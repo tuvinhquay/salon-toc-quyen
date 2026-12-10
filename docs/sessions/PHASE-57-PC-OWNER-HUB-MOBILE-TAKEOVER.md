@@ -62,3 +62,20 @@ Status: Architecture confirmed; implementation work in progress. No production c
 - Added ADR-002 recording the final PC-primary/mobile-takeover decision.
 - Added CI branch coverage for Phase 57 root and Employee workflows.
 - No Owner business code, Dexie schema, Firebase Rules, production environment, Cloudflare project or live salon data changed.
+
+
+## Cập nhật triển khai bổ sung — 2026-12-10
+
+### Đã thêm mã nguồn nền và kiểm thử
+- `src/sync/writer-lease.ts`: primitive cấp/gia hạn lease, tăng epoch và fencing stale writer.
+- `tests/writer-lease.test.ts`: test giữ quyền, chặn takeover sớm, epoch tăng sau hết hạn và stale-writer rejection.
+- `termux-server/file-writer-lease-store.mjs`: lưu lease bền vững qua restart và serialize CAS trong một tiến trình Node.
+- `termux-server/durable-change-journal.mjs`: nhật ký ciphertext-only, idempotency, sequence cursor, ack và pruning có xác nhận tất cả peer.
+- Tests Node cho file lease store và durable journal.
+- `docs/sessions/PHASE-57-MOBILE-ONLY-TEST-PLAN.md`: phân định kiểm thử điện thoại có thể chứng minh và phần cần PC thật.
+
+### Giới hạn bắt buộc
+Hai adapter file trên chỉ dành cho một tiến trình Node. Chúng không phải distributed consensus và không tự bảo đảm chống split-brain giữa PC và điện thoại. Không được bật làm endpoint nghiệp vụ production trước khi có coordinator nhất quán dùng chung, server-side Firebase token + membership verification, và kiểm thử đa thiết bị.
+
+### Kiểm tra CI
+Các lượt CI cho các commit gần nhất đang được GitHub Actions xử lý. Chỉ ghi nhận đạt sau khi workflow ở HEAD mới nhất kết thúc thành công.
