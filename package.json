@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run --config vitest.config.ts",
     "termux:server": "node termux-server/server.mjs",
-    "termux:server:test": "node --test termux-server/server.test.mjs"
+    "termux:server:test": "node --test termux-server/*.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.0",
