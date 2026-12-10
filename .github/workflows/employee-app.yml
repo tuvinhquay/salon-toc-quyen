@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - phase-51-employee-app-independent-foundation
-      - phase-56-remove-employee-pin-and-ci-baseline
       - phase-52-employee-premium-entry-and-google-auth
       - phase-53-termux-lan-connection-health
       - phase-56-remove-employee-pin-and-ci-baseline
@@ -14,6 +13,7 @@ on:
   pull_request:
     branches:
       - phase-51-employee-app-independent-foundation
+      - phase-53-termux-lan-connection-health
     paths:
       - 'employee-app/**'
       - '.github/workflows/employee-app.yml'
