@@ -56,7 +56,7 @@ test('journal retains unacknowledged changes and enforces at least ten-day reten
     await assert.rejects(journal.prune({ now: 1000 + MIN_CHANGE_RETENTION_MS + 1, retentionMs: MIN_CHANGE_RETENTION_MS - 1 }), /RETENTION_INVALID/)
     const notYetSafe = await journal.prune({ now: 1000 + MIN_CHANGE_RETENTION_MS + 1 })
     assert.deepEqual(notYetSafe, { removed: 0, retained: 1 })
-    const result = await journal.prune({ now: 1000 + MIN_CHANGE_RETENTION_MS + 1, fullyReplicatedChangeIds: ['old'] })
+    const result = await journal.prune({ now: 1000 + MIN_CHANGE_RETENTION_MS + 1, fullyReplicatedChangeIds: [{ salonId: 'salon-a', changeId: 'old' }] })
     assert.deepEqual(result, { removed: 1, retained: 0 })
   })
   await withJournal(async journal => {
