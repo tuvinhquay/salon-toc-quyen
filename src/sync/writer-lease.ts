@@ -58,12 +58,12 @@ export async function acquireWriterLease(store: WriterLeaseStore, input: Acquire
       throw new WriterLeaseError('LEASE_HELD', 'Thiết bị khác vẫn đang giữ quyền máy chủ.')
     }
 
-    const renewing = current?.holderDeviceId === input.deviceId && current.expiresAt > input.now
+    const renewingLease = current && current.holderDeviceId === input.deviceId && current.expiresAt > input.now ? current : null
     const next: WriterLease = {
       salonId: input.salonId,
       holderDeviceId: input.deviceId,
-      epoch: renewing ? current.epoch : (current?.epoch ?? 0) + 1,
-      issuedAt: renewing ? current.issuedAt : input.now,
+      epoch: renewingLease ? renewingLease.epoch : (current?.epoch ?? 0) + 1,
+      issuedAt: renewingLease ? renewingLease.issuedAt : input.now,
       expiresAt: input.now + input.leaseMs,
     }
     if (await store.compareAndSwap(input.salonId, current?.epoch ?? null, next)) return next
