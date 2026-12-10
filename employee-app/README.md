@@ -32,10 +32,10 @@ to a salon. Trusted membership approval and Firestore Rules must enforce access.
 - Pairing is a 15-minute in-memory test session only. It does not submit salon join requests, grant membership, or sync salon data.
 - Enter the same Termux Wi-Fi address used in the Owner App, such as `http://192.168.1.20:8787`.
 
-## Phase 54 — Device PIN protection and persistence audit
+## Current security and persistence status
 
-- After Google authentication, each device/account must create a six-digit PIN or unlock with its existing PIN.
-- The PIN verifier is stored per Firebase UID on the device using a random salt and PBKDF2-SHA-256; the raw PIN is not stored.
-- The app locks when the page is hidden, when the page is unloaded, and after five minutes without interaction. Forgetting the PIN requires signing out and authenticating with Google again.
-- This is an app-level privacy lock, not a replacement for Android/iOS device security, Firebase authorization, or Firestore Rules.
-- Persistence audit: this phase still has no employee business-data forms, IndexedDB database, or salon-data synchronization. Firebase Authentication manages its own auth session; the Termux server URL and the salon-code draft are saved in localStorage per device/account. The salon-code field is still a non-submitting UI placeholder. Do not treat this build as a finished employee operations app or claim that salon business records are automatically saved.
+- Employee App does not require an app-level PIN. After Google sign-in, the user proceeds directly to the membership/approval state.
+- Google authentication alone does not grant access. A server-verified salon membership and role check must gate every business-data request.
+- The salon-code field remains a non-submitting placeholder until the server-side join-request and Owner-approval workflow is implemented. It must not claim that a request was sent.
+- The Termux relay remains test-only; no customer, appointment, invoice, inventory, or other salon business data is synchronized through it.
+- Firebase Authentication manages its own auth session; the Termux server URL and salon-code draft are stored locally on this device/account. This local draft is not salon business data.
