@@ -45,7 +45,7 @@ Failover must publish a clear service state: healthy, degraded, switching, or of
 This ADR is an additive target architecture. It does not authorize a rewrite or destructive migration.
 
 - Keep Owner App routes, components, visual design, ENA behavior, Firebase Google sign-in, Owner membership checks, Dexie repositories, existing IndexedDB schema and migrations.
-- Keep Employee App as a separate application and preserve Google sign-in, per-device PIN lock, local settings, and existing connection diagnostics.
+- Keep Employee App as a separate application and preserve Google sign-in, local settings, and existing connection diagnostics; do not require an app-level PIN.
 - Keep existing Firebase Authentication and current Firestore security boundaries. Firebase remains identity/membership infrastructure unless a separately reviewed decision changes that.
 - Do not put service-account credentials, database passwords, signing keys, or server secrets in Vite `VITE_*` variables.
 - Do not change current production hosting, environment variables, Firebase Rules, database contents, or deployment routing as part of the design-only phase.
@@ -54,7 +54,7 @@ This ADR is an additive target architecture. It does not authorize a rewrite or 
 ## 5. Incremental implementation plan
 
 ### Phase 55A — Read-only baseline and contracts
-- Record current branch, existing routes, auth/membership gates, Dexie schema versions, repositories, audit records, backup/restore, employee authentication and PIN behavior.
+- Record current branch, existing routes, auth/membership gates, Dexie schema versions, repositories, audit records, backup/restore, employee authentication and no-PIN post-login behavior.
 - Add regression tests before touching shared business logic.
 - Define API contracts and operation envelope without changing runtime behavior.
 
@@ -86,7 +86,7 @@ This ADR is an additive target architecture. It does not authorize a rewrite or 
 No production cutover unless all gates pass:
 
 - Owner Google sign-in and owner-only access regression tests pass.
-- Employee Google sign-in, PIN lock, membership approval, and role restrictions pass.
+- Employee Google sign-in, direct post-login flow without an app PIN, membership approval, and role restrictions pass.
 - Existing customer, appointment, service, employee, inventory, POS, payment, refund, cash-session, report, and ENA tests pass.
 - Dexie migrations preserve existing user data; backup export/restore is verified on real Android and desktop browsers.
 - Multi-tenant isolation is verified at API and database levels.
