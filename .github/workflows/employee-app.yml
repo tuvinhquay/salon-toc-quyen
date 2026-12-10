@@ -7,6 +7,7 @@ on:
       - phase-52-employee-premium-entry-and-google-auth
       - phase-53-termux-lan-connection-health
       - phase-56-remove-employee-pin-and-ci-baseline
+      - phase-57-pc-owner-hub-mobile-failover
     paths:
       - 'employee-app/**'
       - '.github/workflows/employee-app.yml'
@@ -14,6 +15,7 @@ on:
     branches:
       - phase-51-employee-app-independent-foundation
       - phase-53-termux-lan-connection-health
+      - phase-56-remove-employee-pin-and-ci-baseline
     paths:
       - 'employee-app/**'
       - '.github/workflows/employee-app.yml'
