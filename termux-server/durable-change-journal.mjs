@@ -34,7 +34,7 @@ export class DurableChangeJournal {
       return data
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-        return { version: 1, entries: [], acks: {} }
+        return { version: 1, nextSequence: 1, entries: [], acks: {} }
       }
       throw error
     }
@@ -59,6 +59,7 @@ export class DurableChangeJournal {
         throw new Error('JOURNAL_BATCH_INVALID')
       }
       const data = await this.#read()
+      if (!Number.isSafeInteger(data.nextSequence) || data.nextSequence < 1) data.nextSequence = data.entries.reduce((max, entry) => Math.max(max, Number(entry.sequence) || 0), 0) + 1
       const byId = new Map(data.entries.filter(x => x.salonId === salonId).map(x => [x.id, x]))
       let inserted = 0
       for (const change of changes) {
@@ -83,7 +84,7 @@ export class DurableChangeJournal {
           }
           continue
         }
-        const entry = { salonId, sourceDeviceId, ...change, receivedAt: now }
+        const entry = { salonId, sourceDeviceId, ...change, sequence: data.nextSequence++, receivedAt: now }
         data.entries.push(entry)
         byId.set(change.id, entry)
         inserted += 1
@@ -93,13 +94,13 @@ export class DurableChangeJournal {
     })
   }
 
-  async readAfter({ salonId, afterReceivedAt = 0, limit = 100 }) {
+  async readAfter({ salonId, afterSequence = 0, limit = 100 }) {
     return this.#exclusive(async () => {
-      if (typeof salonId !== 'string' || !salonId.trim() || !Number.isFinite(afterReceivedAt) ||
+      if (typeof salonId !== 'string' || !salonId.trim() || !Number.isSafeInteger(afterSequence) || afterSequence < 0 ||
           !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_BATCH) throw new Error('JOURNAL_CURSOR_INVALID')
       const data = await this.#read()
-      return data.entries.filter(x => x.salonId === salonId && x.receivedAt > afterReceivedAt)
-        .sort((a, b) => a.receivedAt - b.receivedAt || a.id.localeCompare(b.id)).slice(0, limit)
+      return data.entries.filter(x => x.salonId === salonId && x.sequence > afterSequence)
+        .sort((a, b) => a.sequence - b.sequence).slice(0, limit)
     })
   }
 
@@ -128,10 +129,12 @@ export class DurableChangeJournal {
         throw new Error('JOURNAL_RETENTION_INVALID')
       }
       const data = await this.#read()
-      const acknowledged = new Set(Object.values(data.acks).flat())
       const cutoff = now - retentionMs
       const before = data.entries.length
-      data.entries = data.entries.filter(entry => entry.receivedAt > cutoff || !acknowledged.has(entry.id))
+      data.entries = data.entries.filter(entry => {
+        const isAcknowledged = Object.entries(data.acks).some(([key, ids]) => key.startsWith(entry.salonId + ':') && ids.includes(entry.id))
+        return entry.receivedAt > cutoff || !isAcknowledged
+      })
       const removed = before - data.entries.length
       if (removed) {
         const retainedIds = new Set(data.entries.map(entry => entry.id))
