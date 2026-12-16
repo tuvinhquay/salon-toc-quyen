@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useOwnerContext } from '../auth/OwnerContext'
 import { createInvoice, listCustomers, listEmployees, listProducts, listServices, listTaxPolicies } from '../db/repositories'
 import type { Customer, Employee, Product, Service, TaxPolicy } from '../db/types'
@@ -19,7 +19,7 @@ type DraftLine = {
 function newLine(): DraftLine {
   return { id: crypto.randomUUID(), lineType: 'service', referenceId: '', employeeId: '', description: '', quantity: '1', unitPriceVnd: '0', discountVnd: '0' }
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
