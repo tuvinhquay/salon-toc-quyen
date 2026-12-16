@@ -391,3 +391,17 @@ html,body{background:#031c17;color:#f8f4e8}
  .nav-group-links{padding:0 4px 5px}
  .nav-group-links a{min-height:36px;font-size:10px}
 }
+
+/* Phase 58: owner-first quick actions and clearer financial labels */
+.quick-actions{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;border:1px solid rgba(230,201,143,.2);border-radius:14px;background:linear-gradient(110deg,rgba(7,64,51,.82),rgba(7,43,37,.78));box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.quick-actions>div:first-child{min-width:180px}
+.quick-actions small{font-size:9px;letter-spacing:1.2px;color:#e4cf9e}
+.quick-actions h3{margin:5px 0;color:#fff3d7;font:500 18px Georgia,serif}
+.quick-actions p{margin:0;color:rgba(245,241,229,.72);font-size:10px;line-height:1.5}
+.quick-action-links{display:flex;flex-wrap:wrap;gap:8px}
+.quick-action-links a{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border:1px solid rgba(230,201,143,.32);border-radius:9px;color:#fff1c9;text-decoration:none;font-size:10px;background:rgba(255,255,255,.055)}
+.quick-action-links a:first-child{background:linear-gradient(110deg,rgba(198,157,87,.28),rgba(20,103,80,.28));border-color:rgba(230,201,143,.52)}
+.quick-action-links a:hover{background:rgba(255,255,255,.12)}
+.dashboard-metrics .card{min-height:155px}
+.dashboard-metrics .card h3{overflow-wrap:anywhere}
+@media(max-width:700px){.quick-actions{align-items:stretch;flex-direction:column;padding:16px}.quick-action-links{display:grid;grid-template-columns:1fr}.quick-action-links a{width:100%;min-height:42px}.dashboard-metrics .card{min-height:0}}
