@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useOwnerContext } from '../auth/OwnerContext'
 import { addPayment, closeCashSession, createExpense, getSalesReport, listCashSessions, listExpenses, listInvoices, listPayments, listRefunds, openCashSession, refundPayment, saveTaxPolicy } from '../db/repositories'
-import type { CashSession, Customer, Employee, Expense, Invoice, Payment, Product, Refund, Service } from '../db/types'
+import type { CashSession, Expense, Invoice, Payment, Refund } from '../db/types'
 import { formatVnd } from '../lib/format'
 import { buildInvoicePrintHtml, type SalonInvoiceProfile } from '../lib/invoice-print'
 import { RevenueChart } from './RevenueChart'
@@ -14,7 +14,6 @@ export function PosPage(){
  const actor=useOwnerContext();const [invoices,setInvoices]=useState<Invoice[]>([]);const [payments,setPayments]=useState<Payment[]>([]);const [refunds,setRefunds]=useState<Refund[]>([]);const [expenses,setExpenses]=useState<Expense[]>([]);const [sessions,setSessions]=useState<CashSession[]>([]);const [error,setError]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [salonProfile,setSalonProfile]=useState<SalonInvoiceProfile>({name:'TÓC QUYỀN · SALON & HAIR STUDIO',tagline:'Chăm sóc và tạo kiểu tóc chuyên nghiệp',address:'',phone:'',email:'',taxCode:'',bankName:'',bankAccount:'',aftercareNote:'Giữ nếp tóc theo hướng dẫn của stylist. Vui lòng liên hệ salon nếu cần tư vấn chăm sóc sau dịch vụ.'});const [profileSaved,setProfileSaved]=useState(false)
  const [float,setFloat]=useState('0');const [counted,setCounted]=useState('0')
  const [taxName,setTaxName]=useState('VAT');const [taxRate,setTaxRate]=useState('10');const [inclusive,setInclusive]=useState(false);const [taxFrom,setTaxFrom]=useState(()=>localDate(new Date()))
- const [invoiceNo,setInvoiceNo]=useState(()=> 'HD-'+Date.now());const [customerId,setCustomerId]=useState('');const [lineType,setLineType]=useState<'service'|'product'|'custom'>('service');const [referenceId,setReferenceId]=useState('');const [lineEmployeeId,setLineEmployeeId]=useState('');const [description,setDescription]=useState('');const [qty,setQty]=useState('1');const [unitPrice,setUnitPrice]=useState('0');const [discount,setDiscount]=useState('0')
  const [paymentInvoice,setPaymentInvoice]=useState('');const [paymentMethod,setPaymentMethod]=useState<'cash'|'bank_transfer'|'card'|'other'>('cash');const [paymentAmount,setPaymentAmount]=useState('');const [refundPaymentId,setRefundPaymentId]=useState('');const [refundAmount,setRefundAmount]=useState('');const [refundMethod,setRefundMethod]=useState<'cash'|'bank_transfer'|'card'|'other'>('cash');const [refundReason,setRefundReason]=useState('')
  const [expenseCategory,setExpenseCategory]=useState('Chi phí vận hành');const [expenseAmount,setExpenseAmount]=useState('');const [expenseMethod,setExpenseMethod]=useState<'cash'|'bank_transfer'|'card'|'other'>('cash')
  async function reload(){const r=await Promise.all([listInvoices(actor),listPayments(actor),listRefunds(actor),listExpenses(actor),listCashSessions(actor)]);setInvoices(r[0]);setPayments(r[1]);setRefunds(r[2]);setExpenses(r[3]);setSessions(r[4]);}
