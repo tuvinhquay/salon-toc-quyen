@@ -27,7 +27,7 @@ export async function restoreEncryptedBackup(actor:ActorContext,file:EncryptedBa
  if(payload.formatVersion!==1||payload.schemaVersion>7||payload.schemaVersion<1||payload.salonId!==actor.salonId||!payload.tables||typeof payload.tables!=='object')throw new Error('Backup không đúng salon hoặc phiên bản không được hỗ trợ.')
  const dbTables:Record<string,Table<BackupRow,string>>=tables(),allowed=new Set(tableNames),entries=Object.entries(payload.tables)
  for(const [name,rows] of entries){if(!allowed.has(name)||!Array.isArray(rows))throw new Error('Backup chứa bảng không hợp lệ.');for(const row of rows){if(!row||typeof row.id!=='string'||row.salonId!==actor.salonId)throw new Error('Backup chứa bản ghi sai salon hoặc thiếu định danh.')}} 
- const txTables=entries.map(([name])=>dbTables[name])
+ const txTables=tableNames.map(name=>dbTables[name])
  await salonDb.transaction('rw',txTables,async()=>{
   if(mode==='replace'){for(const table of txTables)await table.where('salonId').equals(actor.salonId).delete()}
   for(const [name,rows] of entries){const table=dbTables[name];for(const row of rows){const current=await table.get(row.id);if(mode==='merge'&&current){const currentRevision=Number(current.revision??0),incomingRevision=Number(row.revision??0);if(currentRevision>incomingRevision||(currentRevision===incomingRevision&&String(current.updatedAt??'')>String(row.updatedAt??'')))continue}await table.put(row)}}
