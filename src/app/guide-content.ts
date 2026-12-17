@@ -27,11 +27,11 @@ export const guideTopics: GuideTopic[] = [
 ]
 
 const overview = [
-  'Ứng dụng TÓC QUYỀN giúp chủ salon quản lý công việc hằng ngày: lịch hẹn, khách hàng, quy trình làm tóc, nhân viên, dịch vụ, kho, thu ngân, báo cáo và sao lưu.',
-  'Hướng dẫn này mô tả những chức năng đang có trong phiên bản hiện tại. Một số tính năng nhiều thiết bị hoặc đồng bộ vẫn đang được hoàn thiện; phần hướng dẫn sẽ nói rõ giới hạn thay vì hứa rằng chức năng đã hoạt động.',
+  'TÓC QUYỀN là cuốn sổ quản lý salon trên điện thoại hoặc máy tính. Bạn dùng app để ghi lịch hẹn, thông tin khách, công đoạn làm tóc, nhân viên, hàng trong kho, tiền thu và tiền chi.',
+  'Bạn không cần nhớ hết mọi thứ ngay từ đầu. Cứ làm từng việc một; khi chưa rõ, hỏi ENA. Một số chức năng đồng bộ nhiều thiết bị vẫn đang được hoàn thiện nên app sẽ nói rõ điều gì đã làm được và điều gì chưa.',
 ]
 
-const guideTriggers = /(huong dan|chi toi|cach su dung|su dung app|su dung ung dung|gioi thieu app|app lam duoc gi|ung dung lam gi|tinh nang nao|giup toi su dung|lam sao de)/
+const guideTriggers = /(huong dan|chi toi|cach su dung|su dung app|su dung ung dung|gioi thieu app|app lam duoc gi|ung dung lam gi|tinh nang nao|giup toi su dung|lam sao de|gap loi|bi loi|khong luu duoc|khong dang nhap duoc|khong thay du lieu|khong biet lam gi|ho tro minh|giup minh)/
 
 export function isGuideQuestion(question: string): boolean {
   const q = normalizeGuideText(question)
