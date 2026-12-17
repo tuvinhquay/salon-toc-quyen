@@ -79,7 +79,7 @@ export function ReportsPage(){
  const [initialRange]=useState(()=>getDefaultReportRange())
  const [start,setStart]=useState(initialRange.startAt)
  const [end,setEnd]=useState(initialRange.endAt)
- const [report,setReport]=useState<{invoiceCount:number;grossSalesVnd:number;collectedVnd:number;refundedVnd:number;expensesVnd:number;netCollectedVnd:number}|null>(null)
+ const [report,setReport]=useState<{invoiceCount:number;grossSalesVnd:number;collectedVnd:number;refundedVnd:number;expensesVnd:number;netCollectedVnd:number;retailProductCostVnd:number;serviceConsumablesCostVnd:number}|null>(null)
  const [buckets,setBuckets]=useState<RevenueBucket[]>([])
  const [error,setError]=useState<string|null>(null)
  const [busy,setBusy]=useState(false)
@@ -117,12 +117,12 @@ export function ReportsPage(){
   </form>
   {report&&<>
    <div className="cards">
-    <article className="card report-net-card"><small>DÒNG TIỀN RÒNG</small><h3>{formatVnd(report.netCollectedVnd)}</h3><p>Tiền đã thu − tiền hoàn − các khoản chi đã ghi nhận. Đây chưa phải lợi nhuận.</p></article>
+    <article className="card report-net-card"><small>DÒNG TIỀN RÒNG</small><h3>{formatVnd(report.netCollectedVnd)}</h3><p>Tiền đã thu − tiền hoàn − các khoản chi đã ghi nhận. Chưa trừ giá vốn, vật tư, hoa hồng và thuế; không phải lợi nhuận.</p></article>
     <article className="card"><small>ĐÃ THU</small><h3>{formatVnd(report.collectedVnd)}</h3></article>
     <article className="card"><small>TỔNG TIỀN HÓA ĐƠN</small><h3>{formatVnd(report.grossSalesVnd)}</h3></article>
     <article className="card"><small>SỐ HÓA ĐƠN</small><h3>{report.invoiceCount}</h3></article>
     <article className="card"><small>ĐÃ HOÀN TIỀN</small><h3>{formatVnd(report.refundedVnd)}</h3></article>
-    <article className="card"><small>CÁC KHOẢN ĐÃ CHI</small><h3>{formatVnd(report.expensesVnd)}</h3></article>
+    <article className="card"><small>CÁC KHOẢN ĐÃ CHI</small><h3>{formatVnd(report.expensesVnd)}</h3></article><article className="card"><small>GIÁ VỐN HÀNG BÁN</small><h3>{formatVnd(report.retailProductCostVnd)}</h3></article><article className="card"><small>VẬT TƯ TIÊU HAO DỊCH VỤ</small><h3>{formatVnd(report.serviceConsumablesCostVnd)}</h3></article>
    </div>
    <section className="work-form revenue-chart">
     <div className="list-heading"><div><h3>Tiền thu và các khoản chi</h3><p className="record-note">Xem theo từng ngày hoặc từng tháng tùy khoảng thời gian.</p></div></div>
