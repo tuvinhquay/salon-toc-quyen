@@ -482,3 +482,29 @@ body{color:#f8f5e9}
 /* Phase 59 contrast correction for list headings rendered on the glass background */
 .record-list>h3,.record-list>.list-heading h3{color:#fff2d2!important;text-shadow:0 2px 12px rgba(0,15,11,.72);font-size:clamp(19px,2vw,22px)}
 @media(max-width:700px){.record-list>h3,.record-list>.list-heading h3{font-size:21px}}
+
+
+/* Phase 59 follow-up: stable viewport, no floating frame wobble, safe mobile wrapping */
+html,body,#root{max-width:100%;overflow-x:hidden}
+.shell,.main,.content,.work-page,.assistant-page,.assistant-chat,.assistant-message,.assistant-message-body,.assistant-message-content{min-width:0;max-width:100%}
+.content,.work-page,.assistant-page{overflow-wrap:anywhere;word-break:normal}
+.assistant-message{width:100%;align-items:flex-start}
+.assistant-message-body{flex:1 1 0;width:0;min-width:0;overflow-wrap:anywhere}
+.assistant-message-content{width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.assistant-message-content p{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.assistant-composer{min-width:0;max-width:100%}
+.assistant-composer textarea{width:100%;min-width:0;max-width:100%;resize:vertical;overflow-wrap:anywhere}
+.assistant-fab{animation:none!important;transform:none!important;will-change:auto}
+.assistant-fab-pulse{animation:none!important;display:none}
+@media(max-width:700px){
+ .content{padding-left:14px;padding-right:14px}
+ .assistant-chat{padding:12px;overflow-x:hidden}
+ .assistant-message{gap:9px;padding:11px}
+ .assistant-message-body{overflow:hidden}
+ .assistant-message-content{font-size:14px;line-height:1.7}
+ .assistant-message-content p{margin:0 0 9px}
+ .work-form,.record,.service-order-line{min-width:0;max-width:100%}
+ .record{flex-wrap:wrap}
+ .record-actions{max-width:100%;min-width:0}
+ .assistant-fab{right:12px;bottom:12px}
+}
