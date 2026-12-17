@@ -63,12 +63,12 @@ export async function createInvoice(a:ActorContext,input:InvoiceInput){
  const resolved:Invoice['lines']=[]
  for(const line of d.lines){
   if(line.lineType==='service'){const service=await salonDb.services.get(line.referenceId!);if(!service||service.salonId!==a.salonId||!service.active)throw Error('Dịch vụ trong hóa đơn không hợp lệ.')}
-  if(line.lineType==='product'){const product=await salonDb.products.get(line.referenceId!);if(!product||product.salonId!==a.salonId||!product.active)throw Error('Sản phẩm trong hóa đơn không hợp lệ.')}
+  if(line.lineType==='product'){const product=await salonDb.products.get(line.referenceId!);if(!product||product.salonId!==a.salonId||!product.active)throw Error('Sản phẩm trong hóa đơn không hợp lệ.')}const resolvedConsumptions=[];if(line.lineType==='service'){for(const consumption of line.consumptions??[]){const product=await salonDb.products.get(consumption.productId);if(!product||product.salonId!==a.salonId||!product.active)throw Error('Vật tư tiêu hao không hợp lệ trong salon hiện tại.');resolvedConsumptions.push({productId:product.id,productNameSnapshot:product.name,quantity:consumption.quantity})}}
   let employeeNameSnapshot:string|null=null
   if(line.employeeId){const employee=await salonDb.employees.get(line.employeeId);if(!employee||employee.salonId!==a.salonId||employee.status!=='active')throw Error('Nhân viên thực hiện không hợp lệ trong salon hiện tại.');employeeNameSnapshot=employee.fullName}
   const gross=Math.round(line.quantity*line.unitPriceVnd),net=gross-line.discountVnd,taxVnd=Math.round(inclusive?net*rate/(100+rate):net*rate/100),totalVnd=inclusive?net:net+taxVnd
   subtotal+=gross;discount+=line.discountVnd;tax+=taxVnd
-  resolved.push({id:id(),...line,referenceId:line.referenceId??null,employeeId:line.employeeId??null,employeeNameSnapshot,taxRatePercent:rate,taxVnd,totalVnd})
+  resolved.push({id:id(),...line,referenceId:line.referenceId??null,employeeId:line.employeeId??null,employeeNameSnapshot,consumptions:resolvedConsumptions,taxRatePercent:rate,taxVnd,totalVnd})
  }
  const t=now(),invoiceId=id()
  const v:Invoice={id:invoiceId,salonId:a.salonId,invoiceNumber:d.invoiceNumber,customerId:d.customerId??null,customerNameSnapshot:d.customerNameSnapshot,customerPhoneSnapshot:d.customerPhoneSnapshot??null,status:'issued',issuedAt:d.issuedAt,subtotalVnd:subtotal,discountVnd:discount,taxVnd:tax,totalVnd:resolved.reduce((sum,l)=>sum+l.totalVnd,0),amountPaidVnd:0,lines:resolved,notes:d.notes,voidedAt:null,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
@@ -79,6 +79,15 @@ export async function createInvoice(a:ActorContext,input:InvoiceInput){
    lots.sort((x,y)=>{if(!x.expiresAt)return 1;if(!y.expiresAt)return -1;return Date.parse(x.expiresAt)-Date.parse(y.expiresAt)})
    for(const lot of lots){if(remaining<=0)break;const used=Math.min(remaining,lot.quantityRemaining),left=lot.quantityRemaining-used;await salonDb.inventoryLots.put({...lot,quantityRemaining:left,status:left===0?'depleted':'active',updatedAt:t,revision:lot.revision+1,updatedBy:a.actorId,deviceId:a.deviceId});const movement:StockMovement={id:id(),salonId:a.salonId,productId:line.referenceId!,lotId:lot.id,movementType:'retail_sale',direction:'out',quantity:used,unitCostVnd:lot.unitCostVnd,occurredAt:d.issuedAt,sourceId:invoiceId,notes:'Xuất bán từ hóa đơn '+d.invoiceNumber,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.stockMovements.add(movement);await salonDb.auditEvents.add(audit(a,'stock_movement',movement.id,'event_recorded','Xuất kho bán hàng '+line.description));remaining-=used}
    if(remaining>0)throw Error('Tồn kho không đủ cho sản phẩm: '+line.description)
+  }
+  for(const line of resolved.filter(x=>x.lineType==='service')){
+   for(const consumption of line.consumptions??[]){
+    let remaining=consumption.quantity
+    const lots=await salonDb.inventoryLots.where('salonId').equals(a.salonId).filter(l=>l.productId===consumption.productId&&l.status==='active'&&l.quantityRemaining>0&&(!l.expiresAt||Date.parse(l.expiresAt)>Date.parse(d.issuedAt))).toArray()
+    lots.sort((x,y)=>{if(!x.expiresAt)return 1;if(!y.expiresAt)return -1;return Date.parse(x.expiresAt)-Date.parse(y.expiresAt)})
+    for(const lot of lots){if(remaining<=0)break;const used=Math.min(remaining,lot.quantityRemaining),left=lot.quantityRemaining-used;await salonDb.inventoryLots.put({...lot,quantityRemaining:left,status:left===0?'depleted':'active',updatedAt:t,revision:lot.revision+1,updatedBy:a.actorId,deviceId:a.deviceId});const movement:StockMovement={id:id(),salonId:a.salonId,productId:consumption.productId,lotId:lot.id,movementType:'service_consumption',direction:'out',quantity:used,unitCostVnd:lot.unitCostVnd,occurredAt:d.issuedAt,sourceId:invoiceId,notes:'Vật tư tiêu hao cho dịch vụ '+line.description+' · hóa đơn '+d.invoiceNumber,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.stockMovements.add(movement);await salonDb.auditEvents.add(audit(a,'stock_movement',movement.id,'event_recorded','Xuất vật tư dịch vụ '+consumption.productNameSnapshot));remaining-=used}
+    if(remaining>0)throw Error('Tồn kho không đủ vật tư '+consumption.productNameSnapshot+' cho dịch vụ '+line.description)
+   }
   }
   await salonDb.invoices.add(v)
   await salonDb.auditEvents.add(audit(a,'invoice',v.id,'created','Tạo hóa đơn '+v.invoiceNumber))
