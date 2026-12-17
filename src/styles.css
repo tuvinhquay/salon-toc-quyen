@@ -478,3 +478,7 @@ body{color:#f8f5e9}
  .nav-group{background:#0b493b}
  .nav-group[open]{background:#0d5947}
 }
+
+/* Phase 59 contrast correction for list headings rendered on the glass background */
+.record-list>h3,.record-list>.list-heading h3{color:#fff2d2!important;text-shadow:0 2px 12px rgba(0,15,11,.72);font-size:clamp(19px,2vw,22px)}
+@media(max-width:700px){.record-list>h3,.record-list>.list-heading h3{font-size:21px}}
