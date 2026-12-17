@@ -11,7 +11,7 @@ import { classifyAssistantRoute, sanitizeQuestionForGemini } from './assistant-r
 import { clearAssistantMemory, describeAssistantMemory, learnAssistantHabit, readAssistantMemory } from './assistant-memory'
 import { answerAssistantAbout, answerFromMemories, applyLearnedVocabulary, findMatchingAssistantShortcut, isAssistantGreeting, isMemoryRecallQuestion, parseMemoryInstruction, selectRelevantMemories } from './assistant-brain'
 import { archiveOwnerMemory, listOwnerMemories, saveOwnerMemory } from './assistant-brain-store'
-import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, saveCustomer, saveProduct } from '../db/repositories'
+import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, recordAssistantSensitiveReadConsent, saveCustomer, saveProduct } from '../db/repositories'
 import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
 import { isGuideQuestion } from './guide-content'
@@ -196,6 +196,7 @@ export function AssistantPage() {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
     }
+    if (requestsSensitiveRead) await recordAssistantSensitiveReadConsent(actor, 'financial / staff / customer sensitive read')
     setQuestion('')
     setError(null)
     setAdviserNotice(null)
