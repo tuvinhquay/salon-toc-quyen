@@ -423,3 +423,58 @@ html,body{background:#031c17;color:#f8f4e8}
 .service-order-grand-total strong{color:#f0d29a;font-size:18px}
 .service-order-total>small{font-size:9px;color:rgba(245,241,229,.64);line-height:1.5}
 @media(max-width:700px){.service-order-builder>.list-heading{flex-direction:column}.service-order-line{padding:12px}.service-order-grand-total strong{font-size:16px}}
+
+
+/* Phase 59 — brighter, clearer Emerald Glass and readable mobile controls */
+:root{--emerald-ink:#123e32;--emerald-deep:#062f27;--champagne:#e8cc91;--glass-border:rgba(232,204,145,.34)}
+body{color:#f8f5e9}
+.content{color:#f8f5e9}
+.content .work-intro h2,.content>.work-page>.heading h2,.content .record-list>h3,.content .heading h2,.content .section-title,.content .page-title{color:#fff2d2;text-shadow:0 2px 12px rgba(0,15,11,.72)}
+.content .work-intro p,.content .work-intro>div>p,.content .record-note{color:rgba(250,248,238,.9);font-size:14px;line-height:1.75}
+.content .work-intro small,.content .record-list>small,.content .heading>span{color:#f0dcae;font-size:11px;letter-spacing:1.2px}
+.content .work-page h3{font-size:clamp(17px,2vw,20px)}
+.content .work-form h3,.content .record-list>h3,.content .list-heading h3{color:#153f33}
+.card p,.record p,.record small,.record-note,.work-form>small,.field,.field label{font-size:13px;line-height:1.7}
+.card>small,.work-intro small,.module-page>small,.record-list>small{font-size:11px;letter-spacing:1px}
+.field{font-size:13px;color:#355b4e}
+.field input,.field select,.field textarea,.list-heading input{min-height:46px;font-size:15px;padding:11px 13px}
+.primary-button,.subtle-button,.icon-button,.account-logout-button{min-height:42px;font-size:13px;padding-inline:15px}
+.record b{font-size:14px}
+.record p,.record small{font-size:13px;line-height:1.7}
+.empty-state{font-size:13px;line-height:1.7}
+.nav-group{background:rgba(14,83,67,.20);border-color:rgba(232,204,145,.16);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+.nav-group[open]{background:linear-gradient(145deg,rgba(20,103,81,.36),rgba(6,50,41,.28));border-color:rgba(232,204,145,.36);box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,12,9,.12)}
+.nav-group>summary{color:#fff4dc;font-size:13px;min-height:44px}
+.nav-group>summary span{color:#f0d49a;font-size:11px}
+.nav-group-links{padding:2px 6px 8px}
+.nav-group-links a{min-height:44px;padding:10px 12px;color:rgba(255,250,237,.94);font-size:13px}
+.nav-group-links a.selected{background:linear-gradient(105deg,rgba(213,174,103,.27),rgba(28,126,94,.36));color:#fff5d8;box-shadow:inset 3px 0 0 #edcf91}
+.nav-group-links a:hover{background:rgba(255,255,255,.12)}
+.sidebar{background:linear-gradient(155deg,rgba(4,48,39,.74),rgba(3,35,30,.68));border-right:1px solid rgba(232,204,145,.22);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+.main header{background:linear-gradient(110deg,rgba(4,48,39,.78),rgba(9,65,52,.68));border-bottom-color:rgba(232,204,145,.25)}
+.main header h1{font-size:clamp(21px,2.2vw,27px);color:#fff5dc;text-shadow:0 2px 12px rgba(0,0,0,.24)}
+.main header small{font-size:11px;color:#f0dcae}
+.quick-demo-link{font-size:12px}
+.guide-hero,.guide-bot-card,.guide-quick-start,.guide-topic{box-shadow:0 10px 26px rgba(0,15,12,.14)}
+.guide-hero p,.guide-bot-card p,.guide-quick-start ol,.guide-topic-content ol{font-size:14px;line-height:1.85}
+.guide-topic summary strong{font-size:15px}
+.guide-topic summary small,.guide-topic-heading p{font-size:12px;line-height:1.65}
+.guide-topic-content h4,.guide-tips strong{font-size:13px}
+.guide-tips ul{font-size:13px;line-height:1.8}
+.guide-limit-note{font-size:12px;line-height:1.8;color:rgba(255,248,229,.84)}
+.assistant-extra-panel>summary,.assistant-section-title{font-size:13px}
+.assistant-suggestion{font-size:12px;padding:10px 13px}
+@media(max-width:700px){
+ .nav-group{background:rgba(11,83,66,.22);border-color:rgba(232,204,145,.2);backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%)}
+ .nav-group>summary{font-size:12px;min-height:43px}
+ .nav-group-links a{font-size:12px;min-height:42px}
+ .content .work-intro h2,.content .heading h2,.content .record-list>h3{font-size:clamp(22px,6vw,29px)}
+ .field{font-size:13px}
+ .record p,.record small{font-size:13px}
+ .primary-button,.subtle-button,.icon-button{font-size:13px}
+}
+@media(prefers-reduced-transparency:reduce){
+ .nav-group,.sidebar,.main header{backdrop-filter:none;-webkit-backdrop-filter:none}
+ .nav-group{background:#0b493b}
+ .nav-group[open]{background:#0d5947}
+}
