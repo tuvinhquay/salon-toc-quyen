@@ -14,11 +14,13 @@ type DraftLine = {
   quantity: string
   unitPriceVnd: string
   discountVnd: string
+  taxRatePercent: string
+  taxInclusive: 'default' | 'inclusive' | 'exclusive'
   consumptions: Array<{ id: string; productId: string; quantity: string }>
 }
 
 function newLine(): DraftLine {
-  return { id: crypto.randomUUID(), lineType: 'service', referenceId: '', employeeId: '', description: '', quantity: '1', unitPriceVnd: '0', discountVnd: '0', consumptions: [] }
+  return { id: crypto.randomUUID(), lineType: 'service', referenceId: '', employeeId: '', description: '', quantity: '1', unitPriceVnd: '0', discountVnd: '0', taxRatePercent: '', taxInclusive: 'default', consumptions: [] }
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>
@@ -63,6 +65,7 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
     let subtotal = 0
     let discount = 0
     let tax = 0
+    let total = 0
     for (const line of lines) {
       const quantity = Number(line.quantity)
       const price = Number(line.unitPriceVnd)
@@ -72,9 +75,13 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
       const net = Math.max(0, gross - Math.min(gross, lineDiscount))
       subtotal += gross
       discount += Math.min(gross, lineDiscount)
-      tax += Math.round(inclusive ? net * rate / (100 + rate) : net * rate / 100)
+      const lineRate = line.taxRatePercent.trim() ? Number(line.taxRatePercent) : rate
+      const lineInclusive = line.taxInclusive === 'default' ? inclusive : line.taxInclusive === 'inclusive'
+      const lineTax = Math.round(lineInclusive ? net * lineRate / (100 + lineRate) : net * lineRate / 100)
+      tax += lineTax
+      total += net + (lineInclusive ? 0 : lineTax)
     }
-    return { subtotal, discount, tax, total: subtotal - discount + (inclusive ? 0 : tax) }
+    return { subtotal, discount, tax, total }
   }, [lines, rate, inclusive])
 
   function updateLine(id: string, patch: Partial<DraftLine>) {
@@ -118,6 +125,8 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
           quantity,
           unitPriceVnd: Math.round(unitPriceVnd),
           discountVnd: Math.round(discountVnd),
+          taxRatePercent: line.taxRatePercent.trim() ? Number(line.taxRatePercent) : undefined,
+          taxInclusive: line.taxInclusive === 'default' ? undefined : line.taxInclusive === 'inclusive',
           employeeId: line.employeeId || null,
           consumptions: line.lineType === 'service' ? line.consumptions.filter(item => item.productId && Number(item.quantity) > 0).map(item => ({ productId: item.productId, quantity: Number(item.quantity) })) : [],
         }
@@ -160,7 +169,7 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
           <Field label="Tên công đoạn / mô tả"><input required value={line.description} onChange={event => updateLine(line.id, { description: event.target.value })} /></Field>
           <Field label="Số lượng"><input type="number" min="0.01" step="0.01" required value={line.quantity} onChange={event => updateLine(line.id, { quantity: event.target.value })} /></Field>
           <Field label="Đơn giá (VND)"><input type="number" min="0" step="1" required value={line.unitPriceVnd} onChange={event => updateLine(line.id, { unitPriceVnd: event.target.value })} /></Field>
-          <Field label="Giảm giá dòng (VND)"><input type="number" min="0" step="1" required value={line.discountVnd} onChange={event => updateLine(line.id, { discountVnd: event.target.value })} /></Field>
+          <Field label="Giảm giá dòng (VND)"><input type="number" min="0" step="1" required value={line.discountVnd} onChange={event => updateLine(line.id, { discountVnd: event.target.value })} /></Field><Field label="Thuế riêng (%) · bỏ trống dùng mặc định"><input type="number" min="0" max="100" step="0.01" value={line.taxRatePercent} onChange={event => updateLine(line.id, { taxRatePercent: event.target.value })} placeholder={String(rate)} /></Field><Field label="Cách tính thuế"><select value={line.taxInclusive} onChange={event => updateLine(line.id, { taxInclusive: event.target.value as DraftLine['taxInclusive'] })}><option value="default">Theo chính sách mặc định</option><option value="inclusive">Giá đã gồm thuế</option><option value="exclusive">Cộng thuế vào giá</option></select></Field>
         </div>
         {line.lineType === 'service' && <div className="service-consumptions"><b>Vật tư tiêu hao thực tế (không tính vào tiền bán)</b>{line.consumptions.map(item => <div className="form-grid" key={item.id}><Field label="Sản phẩm tiêu hao"><select value={item.productId} onChange={event => updateLine(line.id, { consumptions: line.consumptions.map(row => row.id === item.id ? { ...row, productId: event.target.value } : row) })}><option value="">Không chọn</option>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.unit}</option>)}</select></Field><Field label="Lượng dùng"><input type="number" min="0.001" step="0.001" value={item.quantity} onChange={event => updateLine(line.id, { consumptions: line.consumptions.map(row => row.id === item.id ? { ...row, quantity: event.target.value } : row) })} /></Field><button type="button" className="subtle-button" onClick={() => updateLine(line.id, { consumptions: line.consumptions.filter(row => row.id !== item.id) })}>Bỏ</button></div>)}<button type="button" className="subtle-button" onClick={() => updateLine(line.id, { consumptions: [...line.consumptions, { id: crypto.randomUUID(), productId: '', quantity: '1' }] })}>+ Thêm vật tư đã dùng</button></div>}
         <small className="service-order-line-note">{line.lineType === 'product' ? 'Sản phẩm bán sẽ trừ tồn kho khi phát hành đơn.' : line.lineType === 'service' ? 'Có thể thêm nhiều công đoạn và giao từng công đoạn cho nhân viên khác nhau.' : 'Dùng cho khoản thu ngoài danh mục dịch vụ/sản phẩm.'}</small>
@@ -172,7 +181,7 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
       <div><span>Giảm giá</span><b>− {formatVnd(totals.discount)}</b></div>
       <div><span>{activeTax ? activeTax.name + ' (' + rate + '%)' : 'Thuế (chưa cấu hình)'}</span><b>{formatVnd(totals.tax)}</b></div>
       <div className="service-order-grand-total"><span>Tổng dự kiến</span><strong>{formatVnd(totals.total)}</strong></div>
-      <small>{activeTax ? (inclusive ? 'Giá đã gồm thuế; thuế được tách ra trong hóa đơn.' : 'Thuế được cộng thêm sau giảm giá.') : 'Đơn hiện chưa áp dụng thuế vì chưa có chính sách thuế hiệu lực.'}</small>
+      <small>{activeTax ? 'Mỗi dòng có thể dùng mức thuế riêng; nếu để mặc định sẽ áp dụng chính sách salon đang hiệu lực.' : 'Chưa có chính sách thuế mặc định. Bạn có thể nhập mức thuế riêng cho từng dòng sau khi xác minh với kế toán.'}</small>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="success-message" role="status">{notice}</p>}
