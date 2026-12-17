@@ -62,7 +62,7 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 - New stock movement values distinguish `retail_sale` from `service_consumption`; retail sales and service consumables both deduct FEFO lots atomically within invoice creation. Legacy `consumption` values are retained and never rewritten.
 - Reports show retail product cost and service-consumable cost separately when they are linked to new invoice movements. The cash-flow net remains explicitly labelled as not accounting profit.
 - Custom expense categories are remembered per salon on the current device; the expense record itself continues to store its category text. This local preference is not cross-device synced.
-- ENA asks the Owner for explicit consent before reading financial, staff, or customer-sensitive data. Existing membership verification remains required before the consent prompt and before processing.
+- ENA asks the Owner for explicit consent before reading financial, staff, or customer-sensitive data. A salon-scoped immutable audit event records the consent scope without copying the user's sensitive query. Existing membership verification remains required before the consent prompt and before processing.
 - Dashboard continues to surface low-stock items while the app is open; this is not an always-on background scheduler.
 
 ## Remaining acceptance gaps before release
@@ -71,7 +71,7 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 - The expense-category preference is device-local. A salon-wide shared catalog needs a later additive IndexedDB model and backup/restore coverage.
 - Commission policy exists, but payroll/commission accrual and actual payout ledger are not yet complete; do not call the current cash-flow figure profit.
 - Tax can now be overridden per invoice line, but the Owner/accountant must verify the applicable rates and inclusive/exclusive treatment. No legal tax rate is asserted by the app.
-- ENA sensitive reads use a per-request Owner confirmation. A formal permission matrix and immutable audit record for each sensitive read remain a security hardening item.
+- ENA sensitive reads use a per-request Owner confirmation and record a consent-scope audit event. A formal granular permission matrix remains a security hardening item.
 - Scheduled alerts while the PWA is closed are not implemented. No backend scheduler or Cloudflare Worker is being added in this phase.
 - Mobile UI and old-data backup/restore acceptance still require the Owner to test on Termux/Android after CI succeeds.
 
