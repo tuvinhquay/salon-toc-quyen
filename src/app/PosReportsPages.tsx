@@ -109,7 +109,7 @@ export function ReportsPage(){
  useEffect(()=>{void loadRange(initialRange.startAt,initialRange.endAt)},[loadRange,initialRange])
  const hasChartData=buckets.some(row=>row.collected>0||row.refunded>0||row.expenses>0)
  return <section className="work-page">
-  <div className="work-intro"><div><small>P09 · BÁO CÁO</small><h2>Báo cáo thu chi</h2><p>Xem tiền trên hóa đơn, tiền tiệm đã thu, tiền hoàn lại và các khoản chi.</p></div></div>
+  <div className="work-intro"><div><small>P09 · BÁO CÁO</small><h2>Báo cáo thu chi</h2><p>Xem tiền trên hóa đơn, tiền tiệm đã thu, tiền hoàn lại và các khoản chi. Giá vốn, vật tư dịch vụ, hoa hồng và nghĩa vụ thuế cần được hạch toán riêng trước khi xác định lợi nhuận.</p></div></div>
   <div className="report-presets"><span>Xem nhanh:</span><button type="button" className="subtle-button" onClick={()=>setPreset('fiveMonths')}>5 tháng gần nhất</button><button type="button" className="subtle-button" onClick={()=>setPreset('today')}>Hôm nay</button><button type="button" className="subtle-button" onClick={()=>setPreset('month')}>Tháng này</button><button type="button" className="subtle-button" onClick={()=>setPreset('quarter')}>Quý này</button><button type="button" className="subtle-button" onClick={()=>setPreset('year')}>Năm nay</button></div>
   <form className="work-form" onSubmit={e=>void load(e)}>
    <div className="form-grid"><Field label="Từ ngày"><input type="datetime-local" required value={start} onChange={e=>setStart(e.target.value)}/></Field><Field label="Đến trước ngày"><input type="datetime-local" required value={end} onChange={e=>setEnd(e.target.value)}/></Field></div>
@@ -117,7 +117,7 @@ export function ReportsPage(){
   </form>
   {report&&<>
    <div className="cards">
-    <article className="card report-net-card"><small>TIỀN CÒN LẠI</small><h3>{formatVnd(report.netCollectedVnd)}</h3><p>Tiền đã thu − tiền hoàn − các khoản chi</p></article>
+    <article className="card report-net-card"><small>DÒNG TIỀN RÒNG</small><h3>{formatVnd(report.netCollectedVnd)}</h3><p>Tiền đã thu − tiền hoàn − các khoản chi đã ghi nhận. Đây chưa phải lợi nhuận.</p></article>
     <article className="card"><small>ĐÃ THU</small><h3>{formatVnd(report.collectedVnd)}</h3></article>
     <article className="card"><small>TỔNG TIỀN HÓA ĐƠN</small><h3>{formatVnd(report.grossSalesVnd)}</h3></article>
     <article className="card"><small>SỐ HÓA ĐƠN</small><h3>{report.invoiceCount}</h3></article>
