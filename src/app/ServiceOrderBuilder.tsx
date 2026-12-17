@@ -14,10 +14,11 @@ type DraftLine = {
   quantity: string
   unitPriceVnd: string
   discountVnd: string
+  consumptions: Array<{ id: string; productId: string; quantity: string }>
 }
 
 function newLine(): DraftLine {
-  return { id: crypto.randomUUID(), lineType: 'service', referenceId: '', employeeId: '', description: '', quantity: '1', unitPriceVnd: '0', discountVnd: '0' }
+  return { id: crypto.randomUUID(), lineType: 'service', referenceId: '', employeeId: '', description: '', quantity: '1', unitPriceVnd: '0', discountVnd: '0', consumptions: [] }
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>
@@ -118,6 +119,7 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
           unitPriceVnd: Math.round(unitPriceVnd),
           discountVnd: Math.round(discountVnd),
           employeeId: line.employeeId || null,
+          consumptions: line.lineType === 'service' ? line.consumptions.filter(item => item.productId && Number(item.quantity) > 0).map(item => ({ productId: item.productId, quantity: Number(item.quantity) })) : [],
         }
       })
       const customer = customers.find(row => row.id === customerId)
@@ -160,6 +162,7 @@ export function ServiceOrderBuilder({ onSaved }: { onSaved: () => Promise<void> 
           <Field label="Đơn giá (VND)"><input type="number" min="0" step="1" required value={line.unitPriceVnd} onChange={event => updateLine(line.id, { unitPriceVnd: event.target.value })} /></Field>
           <Field label="Giảm giá dòng (VND)"><input type="number" min="0" step="1" required value={line.discountVnd} onChange={event => updateLine(line.id, { discountVnd: event.target.value })} /></Field>
         </div>
+        {line.lineType === 'service' && <div className="service-consumptions"><b>Vật tư tiêu hao thực tế (không tính vào tiền bán)</b>{line.consumptions.map(item => <div className="form-grid" key={item.id}><Field label="Sản phẩm tiêu hao"><select value={item.productId} onChange={event => updateLine(line.id, { consumptions: line.consumptions.map(row => row.id === item.id ? { ...row, productId: event.target.value } : row) })}><option value="">Không chọn</option>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.unit}</option>)}</select></Field><Field label="Lượng dùng"><input type="number" min="0.001" step="0.001" value={item.quantity} onChange={event => updateLine(line.id, { consumptions: line.consumptions.map(row => row.id === item.id ? { ...row, quantity: event.target.value } : row) })} /></Field><button type="button" className="subtle-button" onClick={() => updateLine(line.id, { consumptions: line.consumptions.filter(row => row.id !== item.id) })}>Bỏ</button></div>)}<button type="button" className="subtle-button" onClick={() => updateLine(line.id, { consumptions: [...line.consumptions, { id: crypto.randomUUID(), productId: '', quantity: '1' }] })}>+ Thêm vật tư đã dùng</button></div>}
         <small className="service-order-line-note">{line.lineType === 'product' ? 'Sản phẩm bán sẽ trừ tồn kho khi phát hành đơn.' : line.lineType === 'service' ? 'Có thể thêm nhiều công đoạn và giao từng công đoạn cho nhân viên khác nhau.' : 'Dùng cho khoản thu ngoài danh mục dịch vụ/sản phẩm.'}</small>
       </article>)}
     </div>
