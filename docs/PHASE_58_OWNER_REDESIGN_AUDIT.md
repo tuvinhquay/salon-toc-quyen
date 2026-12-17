@@ -60,7 +60,7 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 - Service-order builder supports multiple service/product lines, per-line employee assignment, optional actual consumables, and per-line tax-rate / inclusive-mode snapshots.
 - Workflow journal events can be linked to a service on the appointment and attributed to an active employee; legacy events remain readable because the new fields are optional.
 - New stock movement values distinguish `retail_sale` from `service_consumption`; retail sales and service consumables both deduct FEFO lots atomically within invoice creation. Legacy `consumption` values are retained and never rewritten.
-- Reports show retail product cost and service-consumable cost separately when they are linked to new invoice movements. The cash-flow net remains explicitly labelled as not accounting profit.
+- Reports show retail product cost, service-consumable cost, estimated commission from active policies, and invoice tax snapshots separately when supported by the new records. The cash-flow net remains explicitly labelled as not accounting profit.
 - Custom expense categories are remembered per salon on the current device; the expense record itself continues to store its category text. This local preference is not cross-device synced.
 - Encrypted backups now include ENA chat history and assistant episodes as well as long-term memories; older backup files without these optional tables remain accepted by restore.
 - ENA asks the Owner for explicit consent before reading financial, staff, or customer-sensitive data. A salon-scoped immutable audit event records the consent scope without copying the user's sensitive query. Existing membership verification remains required before the consent prompt and before processing.
@@ -70,7 +70,7 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 
 - Historical stock movements labelled only `consumption` cannot be reliably separated into retail sales versus service usage; reports intentionally exclude them from the new two cost subtotals rather than guessing.
 - The expense-category preference is device-local. A salon-wide shared catalog needs a later additive IndexedDB model and backup/restore coverage.
-- Commission policy exists, but payroll/commission accrual and actual payout ledger are not yet complete; do not call the current cash-flow figure profit.
+- Commission shown in reports is an estimate from active commission policies and assigned service lines; payroll accrual, actual payout ledger, and refund adjustments to commission are not yet complete. Do not call the current cash-flow figure profit.
 - Tax can now be overridden per invoice line, but the Owner/accountant must verify the applicable rates and inclusive/exclusive treatment. No legal tax rate is asserted by the app.
 - ENA sensitive reads use a per-request Owner confirmation and record a consent-scope audit event. A formal granular permission matrix remains a security hardening item.
 - Scheduled alerts while the PWA is closed are not implemented. No backend scheduler or Cloudflare Worker is being added in this phase.
