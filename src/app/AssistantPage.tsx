@@ -212,11 +212,6 @@ export function AssistantPage() {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
         return
       }
-      const guideAnswer = answerFromGuide(prompt)
-      if (guideAnswer) {
-        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: guideAnswer, source: 'local' }])
-        return
-      }
       if (pendingCustomerSave) {
         if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
           setPendingCustomerSave(null)
@@ -390,11 +385,11 @@ export function AssistantPage() {
         return
       }
 
-      const createProductIntent = /(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang)/.test(normalizedPrompt) && /(?:ma|sku)/.test(normalizedPrompt)
+      const createProductIntent = /(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang|hang hoa)/.test(normalizedPrompt)
       if (createProductIntent) {
         const parsed = parseProductCreateCommand(prompt)
         if (!parsed) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em nhận ra bạn muốn thêm sản phẩm, nhưng chưa đọc đủ tên, mã SKU hoặc giá bán. Vui lòng viết: “Thêm sản phẩm [tên] mã [SKU] giá [giá]”.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho, không phải xem hướng dẫn. Anh cho em tên sản phẩm trước nhé. Ví dụ: “Dầu gội phục hồi”. Sau đó em sẽ hỏi mã hàng, giá bán, giá vốn và số lượng nhập. Em chỉ lưu khi anh xem lại và xác nhận.', source: 'local' }])
           return
         }
         const existing = await listProducts(actor)
@@ -451,6 +446,11 @@ export function AssistantPage() {
         return
       }
 
+      const guideAnswer = answerFromGuide(prompt)
+      if (guideAnswer) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: guideAnswer, source: 'local' }])
+        return
+      }
       const intent = detectAssistantIntent(prompt)
       const route = classifyAssistantRoute(prompt, intent)
       if (route === 'chat') {
