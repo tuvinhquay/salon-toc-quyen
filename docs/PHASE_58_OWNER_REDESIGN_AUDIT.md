@@ -62,6 +62,7 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 - New stock movement values distinguish `retail_sale` from `service_consumption`; retail sales and service consumables both deduct FEFO lots atomically within invoice creation. Legacy `consumption` values are retained and never rewritten.
 - Reports show retail product cost and service-consumable cost separately when they are linked to new invoice movements. The cash-flow net remains explicitly labelled as not accounting profit.
 - Custom expense categories are remembered per salon on the current device; the expense record itself continues to store its category text. This local preference is not cross-device synced.
+- Encrypted backups now include ENA chat history and assistant episodes as well as long-term memories; older backup files without these optional tables remain accepted by restore.
 - ENA asks the Owner for explicit consent before reading financial, staff, or customer-sensitive data. A salon-scoped immutable audit event records the consent scope without copying the user's sensitive query. Existing membership verification remains required before the consent prompt and before processing.
 - Dashboard continues to surface low-stock items while the app is open; this is not an always-on background scheduler.
 
