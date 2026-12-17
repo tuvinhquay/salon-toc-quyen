@@ -14,7 +14,7 @@ import { archiveOwnerMemory, listOwnerMemories, saveOwnerMemory } from './assist
 import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, recordAssistantSensitiveReadConsent, saveCustomer, saveProduct } from '../db/repositories'
 import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
-import { isGuideQuestion } from './guide-content'
+import { answerFromGuide, isGuideQuestion } from './guide-content'
 import { verifyEnaOwnerMembership } from './assistant-ena-policy'
 import { answerAssistantRuntimeQuestion } from './assistant-runtime'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from './assistant-ena-actions'
@@ -210,6 +210,11 @@ export function AssistantPage() {
       const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
       if (runtimeAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
+        return
+      }
+      const guideAnswer = answerFromGuide(prompt)
+      if (guideAnswer) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: guideAnswer, source: 'local' }])
         return
       }
       if (pendingCustomerSave) {
