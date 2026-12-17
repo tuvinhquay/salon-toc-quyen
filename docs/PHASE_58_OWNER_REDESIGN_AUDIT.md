@@ -54,6 +54,27 @@ Scope: Owner App only. Employee App source remains untouched and paused.
 8. **Proactive insights:** begin with on-device checks while the Owner App is open and show a concise daily/weekly insight panel. Do not promise background execution while the PWA is suspended. A scheduled backend is a separate later phase and must be explicitly approved.
 9. **Migration safety:** any future Dexie changes must be additive (next schema version), preserve all existing records and legacy enum values, include migration tests, backup/restore tests, and regression tests before release.
 
+## Implemented in the current Phase 58 branch
+
+- Owner navigation remains grouped into seven work areas; technical Termux diagnostics stay under Devices.
+- Service-order builder supports multiple service/product lines, per-line employee assignment, optional actual consumables, and per-line tax-rate / inclusive-mode snapshots.
+- Workflow journal events can be linked to a service on the appointment and attributed to an active employee; legacy events remain readable because the new fields are optional.
+- New stock movement values distinguish `retail_sale` from `service_consumption`; retail sales and service consumables both deduct FEFO lots atomically within invoice creation. Legacy `consumption` values are retained and never rewritten.
+- Reports show retail product cost and service-consumable cost separately when they are linked to new invoice movements. The cash-flow net remains explicitly labelled as not accounting profit.
+- Custom expense categories are remembered per salon on the current device; the expense record itself continues to store its category text. This local preference is not cross-device synced.
+- ENA asks the Owner for explicit consent before reading financial, staff, or customer-sensitive data. Existing membership verification remains required before the consent prompt and before processing.
+- Dashboard continues to surface low-stock items while the app is open; this is not an always-on background scheduler.
+
+## Remaining acceptance gaps before release
+
+- Historical stock movements labelled only `consumption` cannot be reliably separated into retail sales versus service usage; reports intentionally exclude them from the new two cost subtotals rather than guessing.
+- The expense-category preference is device-local. A salon-wide shared catalog needs a later additive IndexedDB model and backup/restore coverage.
+- Commission policy exists, but payroll/commission accrual and actual payout ledger are not yet complete; do not call the current cash-flow figure profit.
+- Tax can now be overridden per invoice line, but the Owner/accountant must verify the applicable rates and inclusive/exclusive treatment. No legal tax rate is asserted by the app.
+- ENA sensitive reads use a per-request Owner confirmation. A formal permission matrix and immutable audit record for each sensitive read remain a security hardening item.
+- Scheduled alerts while the PWA is closed are not implemented. No backend scheduler or Cloudflare Worker is being added in this phase.
+- Mobile UI and old-data backup/restore acceptance still require the Owner to test on Termux/Android after CI succeeds.
+
 ## Explicit non-goals for this phase
 
 - No Firebase Rules changes.
