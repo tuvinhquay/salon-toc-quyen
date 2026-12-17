@@ -191,7 +191,7 @@ export function AssistantPage() {
       return
     }
     const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach)/.test(normalizedAccessPrompt)
+    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem)/.test(normalizedAccessPrompt)
     if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu tài chính, nhân sự hoặc hồ sơ khách hàng của salon. Bạn có cho phép ENA sử dụng dữ liệu nội bộ để trả lời câu hỏi này không?')) {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
