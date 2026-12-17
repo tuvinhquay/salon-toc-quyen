@@ -125,7 +125,8 @@ export function ReportsPage(){
     <article className="card"><small>ĐÃ HOÀN TIỀN</small><h3>{formatVnd(report.refundedVnd)}</h3></article>
     <article className="card"><small>CÁC KHOẢN ĐÃ CHI</small><h3>{formatVnd(report.expensesVnd)}</h3></article><article className="card"><small>GIÁ VỐN HÀNG BÁN</small><h3>{formatVnd(report.retailProductCostVnd)}</h3></article><article className="card"><small>VẬT TƯ TIÊU HAO DỊCH VỤ</small><h3>{formatVnd(report.serviceConsumablesCostVnd)}</h3></article>
    </div>
-   <p className="record-note">Lưu ý: giao dịch kho cũ dùng mã “consumption” chưa thể xác định là bán lẻ hay tiêu hao dịch vụ, nên không tự động đưa vào hai khoản giá vốn mới để tránh phân loại sai dữ liệu lịch sử.</p>\n   <section className="work-form revenue-chart">
+   <p className="record-note">Lưu ý: giao dịch kho cũ dùng mã “consumption” chưa thể xác định là bán lẻ hay tiêu hao dịch vụ, nên không tự động đưa vào hai khoản giá vốn mới để tránh phân loại sai dữ liệu lịch sử.</p>
+   <section className="work-form revenue-chart">
     <div className="list-heading"><div><h3>Tiền thu và các khoản chi</h3><p className="record-note">Xem theo từng ngày hoặc từng tháng tùy khoảng thời gian.</p></div></div>
     {!hasChartData?<p className="empty-state report-empty">Không có giao dịch trong khoảng này. Nếu bạn vừa tạo dữ liệu mẫu, hãy chọn “5 tháng gần nhất”.</p>:<RevenueChart buckets={buckets} totals={{collected:report.collectedVnd,refunded:report.refundedVnd,expenses:report.expensesVnd,net:report.netCollectedVnd}}/>}
    </section>
