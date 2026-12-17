@@ -80,7 +80,7 @@ export function ReportsPage(){
  const [initialRange]=useState(()=>getDefaultReportRange())
  const [start,setStart]=useState(initialRange.startAt)
  const [end,setEnd]=useState(initialRange.endAt)
- const [report,setReport]=useState<{invoiceCount:number;grossSalesVnd:number;collectedVnd:number;refundedVnd:number;expensesVnd:number;netCollectedVnd:number;retailProductCostVnd:number;serviceConsumablesCostVnd:number}|null>(null)
+ const [report,setReport]=useState<{invoiceCount:number;grossSalesVnd:number;collectedVnd:number;refundedVnd:number;expensesVnd:number;netCollectedVnd:number;retailProductCostVnd:number;serviceConsumablesCostVnd:number;estimatedCommissionVnd:number;taxAssessedVnd:number}|null>(null)
  const [buckets,setBuckets]=useState<RevenueBucket[]>([])
  const [error,setError]=useState<string|null>(null)
  const [busy,setBusy]=useState(false)
@@ -123,7 +123,7 @@ export function ReportsPage(){
     <article className="card"><small>TỔNG TIỀN HÓA ĐƠN</small><h3>{formatVnd(report.grossSalesVnd)}</h3></article>
     <article className="card"><small>SỐ HÓA ĐƠN</small><h3>{report.invoiceCount}</h3></article>
     <article className="card"><small>ĐÃ HOÀN TIỀN</small><h3>{formatVnd(report.refundedVnd)}</h3></article>
-    <article className="card"><small>CÁC KHOẢN ĐÃ CHI</small><h3>{formatVnd(report.expensesVnd)}</h3></article><article className="card"><small>GIÁ VỐN HÀNG BÁN</small><h3>{formatVnd(report.retailProductCostVnd)}</h3></article><article className="card"><small>VẬT TƯ TIÊU HAO DỊCH VỤ</small><h3>{formatVnd(report.serviceConsumablesCostVnd)}</h3></article>
+    <article className="card"><small>CÁC KHOẢN ĐÃ CHI</small><h3>{formatVnd(report.expensesVnd)}</h3></article><article className="card"><small>GIÁ VỐN HÀNG BÁN</small><h3>{formatVnd(report.retailProductCostVnd)}</h3></article><article className="card"><small>VẬT TƯ TIÊU HAO DỊCH VỤ</small><h3>{formatVnd(report.serviceConsumablesCostVnd)}</h3></article><article className="card"><small>HOA HỒNG ƯỚC TÍNH</small><h3>{formatVnd(report.estimatedCommissionVnd)}</h3><p>Theo chính sách đang hiệu lực và các dòng dịch vụ đã gán nhân viên; chưa phải số đã chi.</p></article><article className="card"><small>THUẾ GHI TRÊN HÓA ĐƠN</small><h3>{formatVnd(report.taxAssessedVnd)}</h3><p>Tổng snapshot thuế trước đối soát hoàn tiền và nghĩa vụ thuế thực tế.</p></article>
    </div>
    <p className="record-note">Lưu ý: giao dịch kho cũ dùng mã “consumption” chưa thể xác định là bán lẻ hay tiêu hao dịch vụ, nên không tự động đưa vào hai khoản giá vốn mới để tránh phân loại sai dữ liệu lịch sử.</p>
    <section className="work-form revenue-chart">
