@@ -9,7 +9,7 @@ describe('assistant routing', () => {
     expect(classifyAssistantRoute('Giải thích giúp mình bài thơ này', 'general')).toBe('chat')
     expect(classifyAssistantRoute('Làm sao để làm thơ hay hơn?', 'general')).toBe('chat')
   })
-  it('keeps exact business lookups local by default', () => {
+  it('keeps exact business lookups local and sends guidance to Gemini', () => {
     const cases: Array<[string, AssistantIntent]> = [
       ['Doanh thu hôm nay bao nhiêu?', 'finance'],
       ['Tìm sản phẩm dầu gội trong kho', 'inventory'],
@@ -17,7 +17,7 @@ describe('assistant routing', () => {
       ['Khách hàng nào đặt lịch nhiều nhất?', 'customers'],
       ['Hướng dẫn cách tạo lịch hẹn', 'guide'],
     ]
-    for (const [question, intent] of cases) expect(classifyAssistantRoute(question, intent)).toBe('local')
+    for (const [question, intent] of cases) expect(classifyAssistantRoute(question, intent)).toBe(intent === 'guide' ? 'chat' : 'local')
   })
   it('combines verified local business context with Gemini for advice', () => {
     expect(classifyAssistantRoute('Tư vấn giúp mình cải thiện doanh thu tiệm', 'overview')).toBe('hybrid')
