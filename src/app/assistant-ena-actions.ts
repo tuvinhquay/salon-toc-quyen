@@ -20,7 +20,7 @@ export function parseCustomerCreateCommand(prompt: string): CustomerInput | null
 export function parseCustomerPhoneUpdate(prompt: string): { name: string; phone: string } | null {
   const normalized = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
   if (!/(sua|cap nhat|doi(?: thong tin)?)/.test(normalized) || !/khach hang/.test(normalized)) return null
-  const nameMatch = prompt.match(/khách hàng\s+(.+?)(?=,?\s*(?:đổi|cập nhật|thành|sđt|số điện thoại)(?:\s|[:=]|$))/i)
+  const nameMatch = prompt.match(/^(?:(?:thêm|tạo|nhập|bổ sung)\s+(?:(?:sản phẩm)\s+)?(?:mới\s+)?(?:tên\s+)?)?(.+?)(?=\s*,?\s*(?:mã|sku)\s+)/i)
   const phoneMatch = prompt.match(/(?:sđt|số điện thoại)(?:\s+mới)?\s*(?:thành|là|[:=])?\s*([+()\d .-]{8,})/i)
   if (!nameMatch || !phoneMatch) return null
   const phone = phoneMatch[1].trim()
