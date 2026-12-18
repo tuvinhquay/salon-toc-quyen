@@ -508,3 +508,30 @@ html,body,#root{max-width:100%;overflow-x:hidden}
  .record-actions{max-width:100%;min-width:0}
  .assistant-fab{right:12px;bottom:12px}
 }
+
+
+/* Phase 60 — mobile owner navigation and header overflow repair */
+@media(max-width:700px){
+  .sidebar{min-width:0;width:100%;max-width:100%;overflow-x:hidden}
+  .sidebar nav{grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:7px}
+  .nav-group{width:100%;min-width:0;max-width:100%;overflow:hidden}
+  .nav-group>summary{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .nav-group-links{min-width:0;width:100%}
+  .nav-group-links a{width:100%;min-width:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45;align-items:flex-start}
+  .nav-group-links a svg{flex:none;margin-top:1px}
+  .nav-group-links a i{flex:none;margin:6px 0 0 auto}
+  .main{width:100%;min-width:0;max-width:100%}
+  .main header{height:auto;min-height:90px;max-width:100%;padding:14px 16px;gap:12px;align-items:flex-start;flex-wrap:wrap}
+  .main header>div:first-child{min-width:0;max-width:100%}
+  .main header h1{overflow-wrap:anywhere}
+  .header-actions{width:100%;min-width:0;max-width:100%;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+  .header-actions>*{min-width:0;max-width:100%}
+  .quick-demo-link,.account-logout-button{white-space:normal;overflow-wrap:anywhere}
+  .account-email{max-width:100%;overflow-wrap:anywhere}
+  .content{width:100%;min-width:0;max-width:100%;padding:20px 14px}
+}
+@media(max-width:380px){
+  .nav-group-links a{font-size:11px;padding:9px 8px}
+  .header-actions{gap:6px}
+  .main header{padding-inline:12px}
+}
