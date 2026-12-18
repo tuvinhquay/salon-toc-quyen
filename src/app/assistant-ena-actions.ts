@@ -20,7 +20,7 @@ export function parseCustomerCreateCommand(prompt: string): CustomerInput | null
 export function parseCustomerPhoneUpdate(prompt: string): { name: string; phone: string } | null {
   const normalized = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
   if (!/(sua|cap nhat|doi(?: thong tin)?)/.test(normalized) || !/khach hang/.test(normalized)) return null
-  const nameMatch = prompt.match(/^(?:(?:thêm|tạo|nhập|bổ sung)\s+(?:(?:sản phẩm)\s+)?(?:mới\s+)?(?:tên\s+)?)?(.+?)(?=\s*,?\s*(?:mã|sku)\s+)/i)
+  const nameMatch = prompt.match(/khách hàng\s+(.+?)(?=,?\s*(?:đổi|cập nhật|thành|sđt|số điện thoại)(?:\s|[:=]|$))/i)
   const phoneMatch = prompt.match(/(?:sđt|số điện thoại)(?:\s+mới)?\s*(?:thành|là|[:=])?\s*([+()\d .-]{8,})/i)
   if (!nameMatch || !phoneMatch) return null
   const phone = phoneMatch[1].trim()
@@ -38,7 +38,7 @@ export type ParsedProductCreateCommand = {
 
 /** Parse an explicit product name, SKU, sale price, cost and opening quantity. */
 export function parseProductCreateCommand(prompt: string): ParsedProductCreateCommand | null {
-  const nameMatch = prompt.match(/(?:thêm|tạo|nhập|bổ sung)\s+(?:sản phẩm\s+)?(?:mới\s+)?(?:tên\s+)?(.+?)(?=\s*,?\s*(?:mã|sku)\s+)/i)
+  const nameMatch = prompt.match(/^(?:(?:thêm|tạo|nhập|bổ sung)\s+(?:(?:sản phẩm)\s+)?(?:mới\s+)?(?:tên\s+)?)?(.+?)(?=\s*,?\s*(?:mã|sku)\s+)/i)
   const skuMatch = prompt.match(/(?:mã\s*(?:sku\s*)?|sku)\s*[:=]?\s*([a-z0-9-]+)/i)
   const saleMatch = prompt.match(/giá bán\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
   if (!nameMatch || !skuMatch || !saleMatch) return null
