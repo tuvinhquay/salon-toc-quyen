@@ -385,7 +385,7 @@ export function AssistantPage() {
         return
       }
 
-      const createProductIntent = /(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang|hang hoa)/.test(normalizedPrompt)
+      const createProductIntent = (/(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang|hang hoa)/.test(normalizedPrompt)) || (/(?:ma|sku)\\s*[:=]?\\s*[a-z0-9-]+/.test(normalizedPrompt) && /gia ban/.test(normalizedPrompt) && /gia von/.test(normalizedPrompt))
       if (createProductIntent) {
         const parsed = parseProductCreateCommand(prompt)
         if (!parsed) {
@@ -446,11 +446,6 @@ export function AssistantPage() {
         return
       }
 
-      const guideAnswer = answerFromGuide(prompt)
-      if (guideAnswer) {
-        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: guideAnswer, source: 'local' }])
-        return
-      }
       const intent = detectAssistantIntent(prompt)
       const route = classifyAssistantRoute(prompt, intent)
       if (route === 'chat') {
@@ -464,7 +459,9 @@ export function AssistantPage() {
           const recentQuestions = messages.filter(message => message.role === 'user').slice(-3).map(message => sanitizeQuestionForGemini(message.content).slice(0, 300)).join('\n').slice(-700)
           const remembered = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
           const memoryContext = remembered.length ? '\n\nKý ức nội bộ liên quan (đã lọc; không gồm ký ức khách hàng):\n' + remembered.map(item => '• ' + item.summary).join('\n').slice(0, 900) : ''
-          const answer = await askGeminiConversation(sanitizeQuestionForGemini(prompt), 'owner', (recentQuestions + memoryContext).slice(-1400))
+          const guideContext = answerFromGuide(prompt)
+          const geminiQuestion = guideContext ? prompt + '\\n\\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\\n' + guideContext.slice(0, 2200) : prompt
+          const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400))
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: answer, source: 'gemini' }])
         } catch (cause) {
           const detail = getGeminiErrorDetails(cause)
