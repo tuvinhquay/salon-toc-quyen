@@ -63,6 +63,7 @@ describe('ENA Cloudflare Worker', () => {
   })
 
   it('allows an active Owner membership and returns Gemini text without storing it', async () => {
+    const token = firebaseToken()
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(ownerMembership())
       .mockResolvedValueOnce(new Response(JSON.stringify({
@@ -73,7 +74,7 @@ describe('ENA Cloudflare Worker', () => {
       method: 'POST',
       headers: {
         Origin: 'https://salon-toc-quyen.pages.dev',
-        Authorization: 'Bearer ' + firebaseToken(),
+        Authorization: 'Bearer ' + token,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ prompt: 'Xin chào', temperature: 0.2, maxOutputTokens: 512 }),
@@ -81,7 +82,7 @@ describe('ENA Cloudflare Worker', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ text: 'Xin chào anh.' })
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer ' + firebaseToken())
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer ' + token)
     expect(String(fetchMock.mock.calls[1][0])).toContain('generativelanguage.googleapis.com')
     expect(String(fetchMock.mock.calls[1][0])).toContain('test-only-secret')
   })
