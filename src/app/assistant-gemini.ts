@@ -1,7 +1,7 @@
 import { firebaseAuth } from '../lib/firebase'
 
 const firebaseProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || ''
-const WORKER_URL = (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\/$/, '')
+const getWorkerUrl = () => (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\/$/, '')
 const MODEL = 'gemini-3.5-flash-lite'
 const CONNECTION_TIMEOUT_MS = 60_000
 const CHAT_TIMEOUT_MS = 60_000
@@ -24,11 +24,12 @@ async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T
 type GeminiProxyResponse = { text?: string; error?: string }
 
 async function requestGemini(prompt: string, timeoutMs: number, temperature: number, maxOutputTokens: number): Promise<string> {
-  if (!WORKER_URL) throw new Error('ENA_WORKER_URL_MISSING')
+  const workerUrl = getWorkerUrl()
+  if (!workerUrl) throw new Error('ENA_WORKER_URL_MISSING')
   const currentUser = firebaseAuth?.currentUser
   if (!currentUser) throw new Error('ENA_AUTH_REQUIRED')
   const idToken = await currentUser.getIdToken()
-  const response = await withTimeout(fetch(WORKER_URL + '/api/gemini', {
+  const response = await withTimeout(fetch(workerUrl + '/api/gemini', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -45,15 +46,16 @@ async function requestGemini(prompt: string, timeoutMs: number, temperature: num
 }
 
 export function isGeminiAssistantReady() {
-  return Boolean(WORKER_URL && firebaseAuth?.currentUser)
+  return Boolean(getWorkerUrl() && firebaseAuth?.currentUser)
 }
 
 export function getGeminiConfigurationStatus() {
+  const workerConfigured = Boolean(getWorkerUrl())
   return {
-    provider: 'Gemini qua Cloudflare Worker',
+    provider: 'Gemini Developer API qua Cloudflare Worker',
     keyStorage: 'GEMINI_API_KEY được giữ dưới dạng Secret trên Cloudflare Worker',
-    runtimeMode: WORKER_URL ? 'Cloudflare Worker · đã cấu hình URL' : 'Chưa cấu hình VITE_ENA_WORKER_URL',
-    workerConfigured: Boolean(WORKER_URL),
+    runtimeMode: workerConfigured ? 'Cloudflare Worker · đã cấu hình URL' : 'Chưa cấu hình VITE_ENA_WORKER_URL',
+    workerConfigured,
     model: MODEL,
     expectedProject: firebaseProjectId === 'salonquyen-f21fa',
     firebaseProjectId,
