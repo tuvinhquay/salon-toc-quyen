@@ -97,11 +97,12 @@ async function verifyOwnerToken(request: Request, env: Env): Promise<{ uid: stri
       uid?: { stringValue?: string }
       role?: { stringValue?: string }
       status?: { stringValue?: string }
+      salonId?: { stringValue?: string }
     }
   }
   const fields = membership.fields || {}
   if ((fields.uid?.stringValue && fields.uid.stringValue !== claims.sub) ||
-      fields.role?.stringValue !== 'owner' || fields.status?.stringValue !== 'active') {
+      !fields.salonId?.stringValue || fields.role?.stringValue !== 'owner' || fields.status?.stringValue !== 'active') {
     return json({ error: 'ENA_OWNER_REQUIRED' }, 403)
   }
   return { uid: claims.sub }
