@@ -58,7 +58,7 @@ export function parseProductCreateCommand(prompt: string): ParsedProductCreateCo
   if (!priceMatch || priceMatch.index === undefined) return null
 
   let name = prompt.slice(0, priceMatch.index).trim()
-  name = name.replace(/[,;]\\s*(?:mã\\s*(?:sku)?|sku|đơn vị|giá vốn|số lượng|tồn đầu)\\b[\\s\\S]*$/i, '')
+  name = name.replace(/[,;]\s*(?:mã\s*(?:sku)?|sku|đơn vị|giá vốn|số lượng|tồn đầu)\b[\s\S]*$/i, '')
   name = name
     .replace(/^[\s,]*(?:(?:em|anh|chị|bạn)\s+)?(?:hãy\s+)?(?:thử\s+)?(?:giúp\s+(?:em|anh|mình)\s+)?(?:tạo|thêm|nhập|bổ sung)\s+/i, '')
     .replace(/^\s*(?:một|1)\s+/i, '')
