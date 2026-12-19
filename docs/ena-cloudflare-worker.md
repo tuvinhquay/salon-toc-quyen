@@ -12,4 +12,4 @@ ENA sends Gemini requests through this Worker. The Worker does not store salon r
 
 The Worker uses the Firebase ID token as a bearer token for a Firestore REST self-read. Firestore verifies the token signature and applies the existing Security Rules. It rejects Employee/non-active memberships. No service-account key, Firestore admin key, or business-data write endpoint is used.
 
-The Worker keeps no application database, does not log prompts, and returns only Gemini's generated text. Request rate limiting is per Worker isolate and is a best-effort abuse guard, not a global quota system.
+The Worker keeps no application database, does not log prompts, and returns only Gemini's generated text. The prompt and the minimum context deliberately included by ENA are sent to Google's Gemini API for processing; they are not written to this Worker or salon storage. ENA should continue masking direct contact identifiers and requesting Owner consent before sensitive-data reads. Request rate limiting is per Worker isolate and is a best-effort abuse guard, not a global quota system.
