@@ -8,13 +8,13 @@ export function GuidePage() {
   const query = normalizeGuideText(search)
   const topics = useMemo(() => guideTopics.filter(topic => !query || normalizeGuideText([topic.title, topic.summary, ...topic.keywords, ...topic.steps, ...(topic.tips ?? [])].join(' ')).includes(query)), [query])
   return <section className="work-page owner-guide">
-    <div className="work-intro"><div><small>TRỢ GIÚP · TÓC QUYỀN</small><h2>Hướng dẫn & giới thiệu</h2><p>Hướng dẫn sử dụng salon, dữ liệu lưu trên thiết bị, đồng bộ nhiều máy và cách ENA hỗ trợ chủ tiệm.</p></div></div>
+    <div className="work-intro"><div><small>TRỢ GIÚP · TÓC QUYỀN</small><h2>Hướng dẫn & giới thiệu</h2><p>Hướng dẫn bằng lời dễ hiểu, có ví dụ thực tế và cách xử lý khi bạn chưa biết phải làm gì.</p></div></div>
     <div className="guide-hero">
       <div className="guide-hero-icon"><BookOpen size={26}/></div>
-      <div><h3>Ứng dụng giúp salon quản lý công việc hằng ngày</h3><p>Từ đặt lịch, chăm sóc khách, quản lý dịch vụ và kho đến thu ngân, báo cáo, sao lưu và sử dụng trên máy tính, laptop, iPhone hoặc Android. Bạn có thể đọc hướng dẫn tại đây hoặc hỏi ENA bằng lời nói tự nhiên.</p></div>
+      <div><h3>Quản lý salon từng bước, không cần rành công nghệ</h3><p>Bạn chỉ cần chọn đúng mục, điền thông tin và kiểm tra trước khi lưu. Ví dụ: muốn đặt lịch thì vào “Khách & dịch vụ” → “Lịch hẹn”. Nếu chưa hiểu, cứ hỏi ENA như đang hỏi một người đồng nghiệp.</p></div>
     </div>
     <div className="guide-quick-start">
-      <h3>Bắt đầu nhanh</h3>
+      <h3>Bắt đầu nhanh – làm theo từng bước</h3>
       <ol>
         <li>Đăng nhập bằng tài khoản Google được cấp quyền cho salon.</li>
         <li>Kiểm tra trang Tổng quan để xem lịch hẹn, khách hàng, nhân viên và tình hình hoạt động.</li>
@@ -23,7 +23,7 @@ export function GuidePage() {
         <li>Sao lưu dữ liệu định kỳ, đặc biệt trước khi đổi thiết bị hoặc trình duyệt.</li>
       </ol>
     </div>
-    <label className="guide-search"><Search size={18}/><input aria-label="Tìm trong hướng dẫn" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm hướng dẫn: tạo lịch, lập hóa đơn, sao lưu…"/></label>
+    <div className="guide-quick-start"><h3>Ví dụ câu hỏi bạn có thể nói với ENA</h3><ul><li>“Mình muốn tạo lịch cho khách lúc 3 giờ chiều, chỉ mình nhé.”</li><li>“Khách mua dầu xả mang về thì nhập ở đâu?”</li><li>“Mình không lưu được hóa đơn, giúp mình kiểm tra từng bước.”</li><li>“Mình sợ mất dữ liệu khi đổi điện thoại, cần làm gì trước?”</li></ul></div>\n    <label className="guide-search"><Search size={18}/><input aria-label="Tìm trong hướng dẫn" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm hướng dẫn: tạo lịch, lập hóa đơn, sao lưu…"/></label>
     <div className="guide-topic-heading"><div><h3>Hướng dẫn sử dụng các mục</h3><p>{topics.length} nội dung · Mở từng mục để xem cách làm</p></div></div>
     <div className="guide-topic-list">
       {topics.map(topic => <details className="guide-topic" key={topic.id}>
@@ -32,7 +32,7 @@ export function GuidePage() {
       </details>)}
       {topics.length===0&&<p className="empty-state">Chưa tìm thấy hướng dẫn phù hợp. Thử tìm bằng từ ngắn hơn, ví dụ “lịch hẹn” hoặc “kho”.</p>}
     </div>
-    <div className="guide-bot-card"><div className="guide-hero-icon"><MessageCircleQuestion size={23}/></div><div><h3>Hỏi ENA – Trợ lý điều hành</h3><p>Bot đã được tích hợp nội dung hướng dẫn này. Bạn có thể hỏi: “Hướng dẫn tạo lịch hẹn”, “Cách lập hóa đơn”, “Sao lưu dữ liệu ở đâu?” hoặc “Ứng dụng có những tính năng gì?”.</p><Link to={"/assistant" as never} className="guide-assistant-link">Mở Trợ lý AI để hỏi <span>→</span></Link></div></div>
+    <div className="guide-bot-card"><div className="guide-hero-icon"><MessageCircleQuestion size={23}/></div><div><h3>Hỏi ENA – Trợ lý điều hành</h3><p>Bot đã được tích hợp nội dung hướng dẫn này. Bạn có thể nói: “Mình chưa hiểu màn hình này”, “Chỉ mình từng bước”, “Mình gặp lỗi này thì làm sao?” hoặc “Mình lo dữ liệu bị mất”. ENA sẽ ưu tiên giải thích dễ hiểu, hỏi lại khi thiếu thông tin và không tự ý xóa/sửa dữ liệu.</p><Link to={"/assistant" as never} className="guide-assistant-link">Mở Trợ lý AI để hỏi <span>→</span></Link></div></div>
     <p className="guide-limit-note">Lưu ý: dữ liệu salon được thiết kế lưu chính trong IndexedDB trên từng thiết bị. Firebase đảm nhiệm đăng nhập, kiểm tra quyền và điều phối đồng bộ, không phải kho dữ liệu salon chính. Giao thức mã hóa và quản lý thiết bị đã có nhưng kênh truyền đồng bộ thực tế chưa hoàn thiện; hãy sao lưu và xác nhận đồng bộ trước khi xóa dữ liệu hoặc ngừng sử dụng thiết bị cũ.</p>
   </section>
 }

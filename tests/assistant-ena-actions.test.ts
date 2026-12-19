@@ -35,7 +35,17 @@ describe('ENA product create command parsing', () => {
     expect(parsed?.quantity).toBe(20)
   })
 
-  it('requires an explicit sale price and SKU', () => {
+  it('allows a natural-language product draft without SKU, quantity or cost', () => {
+    const parsed = parseProductCreateCommand('Em hãy thử tạo một sản phẩm mẫu về dầu gội đầu giá 258k.')
+    expect(parsed).not.toBeNull()
+    expect(parsed?.input.name).toBe('dầu gội đầu')
+    expect(parsed?.input.sku).toBe('')
+    expect(parsed?.input.salePriceVnd).toBe(258000)
+    expect(parsed?.quantity).toBeNull()
+    expect(parsed?.unitCostVnd).toBeNull()
+  })
+
+  it('still requires a sale price but no longer requires a SKU', () => {
     expect(parseProductCreateCommand('Thêm sản phẩm dầu gội, giá vốn 120000')).toBeNull()
     expect(parseProductCreateCommand('Thêm sản phẩm dầu gội, mã SKU DG002')).toBeNull()
   })
