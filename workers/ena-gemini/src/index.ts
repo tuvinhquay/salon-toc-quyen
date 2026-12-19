@@ -13,8 +13,12 @@ const DEFAULT_ORIGINS = [
   'https://salon-toc-quyen.pages.dev',
   'capacitor://localhost',
   'http://localhost',
+  'http://localhost:5173',
+  'http://localhost:4173',
   'https://localhost',
   'http://127.0.0.1',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
 ]
 
 function json(data: unknown, status = 200, headers: HeadersInit = {}) {
