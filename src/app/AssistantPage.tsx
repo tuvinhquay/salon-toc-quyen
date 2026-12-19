@@ -389,17 +389,17 @@ export function AssistantPage() {
       if (createProductIntent) {
         const parsed = parseProductCreateCommand(prompt)
         if (!parsed) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho, không phải xem hướng dẫn. Anh cho em tên sản phẩm trước nhé. Ví dụ: “Dầu gội phục hồi”. Sau đó em sẽ hỏi mã hàng, giá bán, giá vốn và số lượng nhập. Em chỉ lưu khi anh xem lại và xác nhận.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho. Anh gửi tên sản phẩm và giá bán (ví dụ: “Dầu gội đầu giá 258k”) nhé. Em sẽ tự chuẩn bị bản nháp; nếu chưa có mã hàng, số lượng nhập hoặc giá vốn, em sẽ hỏi đúng phần còn thiếu. Em chỉ ghi vào kho sau khi anh xem lại và xác nhận.', source: 'local' }])
           return
         }
         const existing = await listProducts(actor)
-        if (existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
+        if (parsed.input.sku && existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Mã SKU ' + parsed.input.sku + ' đã tồn tại. Em không tạo bản trùng; hãy yêu cầu sửa sản phẩm theo mã SKU này.', source: 'local' }])
           return
         }
         setPendingProductAction({ kind: 'create', phase: parsed.quantity && parsed.unitCostVnd !== null ? 'confirm' : 'details', input: parsed.input, quantity: parsed.quantity, unitCostVnd: parsed.unitCostVnd })
         if (!parsed.quantity || parsed.unitCostVnd === null) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + parsed.input.sku + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + (parsed.input.sku || 'chưa đặt mã') + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
           return
         }
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Bạn xác nhận tạo sản phẩm ' + parsed.input.name + ' (SKU ' + parsed.input.sku + '), giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫, nhập ' + parsed.quantity + ' ' + parsed.input.unit + ' với giá vốn ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫/đơn vị? Gõ “XÁC NHẬN” hoặc “HỦY”.', source: 'local' }])
@@ -521,7 +521,7 @@ export function AssistantPage() {
       setGeminiTestState('failed')
       const detail = getGeminiErrorDetails(cause)
       const normalized = detail.toLowerCase()
-      const summary = /GEMINI_API_KEY_MISSING/.test(normalized) ? 'Máy chủ Vite chưa đọc thấy GEMINI_API_KEY. Kiểm tra biến trong .env.local ở thư mục gốc rồi khởi động lại Vite.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini. Kiểm tra khóa AI Studio và giới hạn API của khóa; không gửi khóa cho người khác.' : /GEMINI_ACCESS_DENIED/.test(normalized) ? 'Google từ chối quyền truy cập API cho dự án hoặc khóa hiện tại. Kiểm tra quyền Gemini API trong Google AI Studio.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời. Hãy tăng giới hạn đầu ra hoặc giảm mức suy luận.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang hết lượt hoặc chạm giới hạn sử dụng. Bạn thử lại sau khi hạn mức được làm mới nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : /GEMINI_LOCAL_ORIGIN_ONLY/.test(normalized) ? 'Hãy mở ứng dụng bằng địa chỉ localhost trên chính điện thoại đang chạy Termux.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
+      const summary = /ENA_WORKER_URL_MISSING/.test(normalized) ? 'Chưa cấu hình địa chỉ Cloudflare Worker cho bản ứng dụng này.' : /ENA_AUTH_REQUIRED|ENA_AUTH_INVALID/.test(normalized) ? 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Hãy đăng xuất rồi đăng nhập lại.' : /ENA_OWNER_REQUIRED/.test(normalized) ? 'Tài khoản hiện tại không có quyền Owner đang hoạt động trong salon. ENA đã từ chối yêu cầu.' : /ENA_MEMBERSHIP_CHECK_UNAVAILABLE/.test(normalized) ? 'Không xác minh được quyền Owner từ Firestore. Kiểm tra mạng và Firebase Rules; ENA không đọc dữ liệu khi chưa xác minh được quyền.' : /CORS_ORIGIN_NOT_ALLOWED/.test(normalized) ? 'Địa chỉ ứng dụng chưa nằm trong ALLOWED_ORIGINS của Cloudflare Worker.' : /GEMINI_WORKER_SECRET_MISSING/.test(normalized) ? 'Cloudflare Worker chưa được cấu hình Secret GEMINI_API_KEY.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini đang lưu trên Cloudflare Worker. Hãy kiểm tra khóa trong Cloudflare, không gửi khóa vào cuộc trò chuyện.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang chạm giới hạn sử dụng. Bạn thử lại sau nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
       setGeminiTestMessage(summary + '\nChi tiết: ' + detail)
     }
   }
@@ -557,7 +557,7 @@ export function AssistantPage() {
     </div>
     <div className="assistant-status-row">
       <div><span className="assistant-status-dot"/> ENA sẵn sàng</div>
-      <div className={geminiReady ? 'assistant-gemini-ready' : 'assistant-gemini-idle'}><Sparkles size={14}/> Bộ não Gemini {geminiReady ? 'đã kết nối' : 'chưa khả dụng'}</div>
+      <div className={geminiReady ? 'assistant-gemini-ready' : 'assistant-gemini-idle'}><Sparkles size={14}/> Bộ não Gemini {geminiReady ? 'đã cấu hình Worker' : 'chưa sẵn sàng'}</div>
       <button type="button" className="subtle-button" onClick={() => void testGemini()} disabled={!geminiReady || geminiTestState === 'testing'}><Sparkles size={14}/> {geminiTestState === 'testing' ? 'Đang kiểm tra…' : 'Kiểm tra kết nối'}</button>
     </div>
     

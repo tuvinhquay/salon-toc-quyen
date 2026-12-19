@@ -535,3 +535,43 @@ html,body,#root{max-width:100%;overflow-x:hidden}
   .header-actions{gap:6px}
   .main header{padding-inline:12px}
 }
+
+
+/* Phase 61 — stable Android scrolling: avoid repaint-heavy glass blur on mobile */
+@media(max-width:700px){
+  .card,.work-form,.record,.assistant-status-row,.assistant-message-body,
+  .assistant-memory,.assistant-composer,.empty-state,.assistant-extra-panel{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    background-color:#f4f8f5;
+    box-shadow:0 5px 16px rgba(0,24,18,.12);
+  }
+  .assistant-chat{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    background:#e5eee8;
+    box-shadow:none;
+  }
+  .assistant-message.user .assistant-message-body{
+    background:#0b5947;
+    color:#fff8e8;
+  }
+  .assistant-message.user .assistant-message-body>small{color:#f0d9ac}
+  .quick-actions{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    transform:none!important;
+  }
+  .work-intro,.work-form,.record,.card,.assistant-message-body,
+  .assistant-composer,.assistant-extra-panel{min-width:0;max-width:100%}
+  .work-intro h2,.work-intro p,.record b,.record p,.record small,
+  .card h3,.card p,.field,.assistant-message-content{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}

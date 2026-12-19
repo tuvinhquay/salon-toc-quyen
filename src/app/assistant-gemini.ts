@@ -1,10 +1,11 @@
-const firebaseProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || ''
+import { firebaseAuth } from '../lib/firebase'
 
+const firebaseProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || ''
+const getWorkerUrl = () => (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\/$/, '')
 const MODEL = 'gemini-3.5-flash-lite'
 const CONNECTION_TIMEOUT_MS = 60_000
 const CHAT_TIMEOUT_MS = 60_000
 const ADVISER_TIMEOUT_MS = 60_000
-const LOCAL_GEMINI_ENDPOINT = '/__local-api/gemini'
 
 async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -23,28 +24,38 @@ async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T
 type GeminiProxyResponse = { text?: string; error?: string }
 
 async function requestGemini(prompt: string, timeoutMs: number, temperature: number, maxOutputTokens: number): Promise<string> {
-  if (!import.meta.env.DEV) throw new Error('GEMINI_LOCAL_PROXY_DEV_ONLY')
-  const response = await withTimeout(fetch(LOCAL_GEMINI_ENDPOINT, {
+  const workerUrl = getWorkerUrl()
+  if (!workerUrl) throw new Error('ENA_WORKER_URL_MISSING')
+  const currentUser = firebaseAuth?.currentUser
+  if (!currentUser) throw new Error('ENA_AUTH_REQUIRED')
+  const idToken = await currentUser.getIdToken()
+  const response = await withTimeout(fetch(workerUrl + '/api/gemini', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + idToken,
+    },
+    cache: 'no-store',
     body: JSON.stringify({ prompt, temperature, maxOutputTokens }),
   }), timeoutMs)
   const payload = await response.json().catch(() => ({})) as GeminiProxyResponse
-  if (!response.ok) throw new Error(payload.error || 'GEMINI_PROXY_HTTP_' + response.status)
+  if (!response.ok) throw new Error(payload.error || 'GEMINI_WORKER_HTTP_' + response.status)
   const answer = payload.text?.trim()
   if (!answer) throw new Error('GEMINI_EMPTY_RESPONSE')
   return answer
 }
 
 export function isGeminiAssistantReady() {
-  return Boolean(import.meta.env.DEV)
+  return Boolean(getWorkerUrl() && firebaseAuth?.currentUser)
 }
 
 export function getGeminiConfigurationStatus() {
+  const workerConfigured = Boolean(getWorkerUrl())
   return {
-    provider: 'Gemini Developer API · Google AI Studio',
-    keyStorage: 'GEMINI_API_KEY trong .env.local (chỉ máy chủ Termux đọc)',
-    runtimeMode: import.meta.env.DEV ? 'Termux/Vite local' : 'Không khả dụng trong production build',
+    provider: 'Gemini Developer API qua Cloudflare Worker',
+    keyStorage: 'GEMINI_API_KEY được giữ dưới dạng Secret trên Cloudflare Worker',
+    runtimeMode: workerConfigured ? 'Cloudflare Worker · đã cấu hình URL' : 'Chưa cấu hình VITE_ENA_WORKER_URL',
+    workerConfigured,
     model: MODEL,
     expectedProject: firebaseProjectId === 'salonquyen-f21fa',
     firebaseProjectId,
@@ -77,9 +88,9 @@ export async function askGeminiAdviser(question: string, safeContext: string, me
     'Không yêu cầu tên, số điện thoại, email, mật khẩu, khóa API hoặc dữ liệu riêng tư.',
     'Các câu hỏi gần đây của người dùng (đã lọc thông tin nhận diện, chỉ để hiểu ngữ cảnh): ' + (recentQuestions || 'Chưa có câu hỏi trước đó.'),
     'Thói quen tổng hợp của chủ tiệm: ' + memorySummary,
-    'Số liệu tổng hợp đã được tính tại thiết bị:\\n' + safeContext,
+    'Số liệu tổng hợp đã được tính tại thiết bị:\n' + safeContext,
     'Câu hỏi cần tư vấn: ' + question,
-  ].join('\\n\\n')
+  ].join('\n\n')
   return requestGemini(prompt, ADVISER_TIMEOUT_MS, 0.35, 2048)
 }
 
@@ -92,6 +103,6 @@ export async function askGeminiConversation(question: string, role: 'owner' | 'e
     'Không yêu cầu mật khẩu, khóa API, mã đăng nhập hoặc thông tin cá nhân không cần thiết. Không tuyên bố đã đọc dữ liệu nội bộ, đã thực hiện thao tác hay đã thay đổi dữ liệu.',
     'Một vài câu hỏi gần nhất để giữ mạch hội thoại (đã giới hạn và che email/số điện thoại; không truy cập dữ liệu salon): ' + (recentQuestions || 'Chưa có.'),
     'Câu hỏi hiện tại: ' + question.slice(0, 4000),
-  ].join('\\n\\n')
+  ].join('\n\n')
   return requestGemini(prompt, CHAT_TIMEOUT_MS, 0.65, 2048)
 }
