@@ -3,7 +3,7 @@
 Owner-first salon management PWA. Giai đoạn hiện tại triển khai giao diện và nghiệp vụ dành cho Owner.
 
 ## Stack
-React 19, TypeScript strict, Vite, Tailwind CSS, TanStack, Dexie/IndexedDB, Firebase Authentication, Firestore metadata, Firebase AI Logic (Gemini tùy chọn), PWA.
+React 19, TypeScript strict, Vite, Tailwind CSS, TanStack, Dexie/IndexedDB, Firebase Authentication, Firestore membership metadata, Cloudflare Worker (Gemini), PWA.
 
 ## Local development
 ```bash
@@ -27,4 +27,4 @@ npm test
 npm run build
 ```
 
-Xem [ROADMAP](docs/ROADMAP.md), [hướng dẫn triển khai](docs/DEPLOYMENT.md) và [lịch sử phiên](docs/sessions/LICH_SU_PHIEN_LAM_VIEC.md).
+Xem [ROADMAP](docs/ROADMAP.md), [hướng dẫn triển khai](docs/DEPLOYMENT.md), [triển khai ENA Cloudflare Worker](docs/ena-cloudflare-worker.md) và [lịch sử phiên](docs/sessions/LICH_SU_PHIEN_LAM_VIEC.md).
