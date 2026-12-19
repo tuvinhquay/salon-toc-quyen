@@ -1,0 +1,61 @@
+name: Inspect ENA Pages Environment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: Read-only Pages environment inspection
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect production and preview Worker URL setting
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing Cloudflare API credentials in GitHub Actions Secrets."
+            exit 1
+          fi
+
+          response="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/salon-toc-quyen")"
+
+          echo "===== PAGES PROJECT ====="
+          echo "$response" | jq -r '
+            if .success == true then
+              "Project: " + (.result.name // "unknown") + "\nProduction branch: " + (.result.production_branch // "unknown")
+            else
+              "Cloudflare API returned an unsuccessful response"
+            end
+          '
+
+          echo "===== PRODUCTION VITE_ENA_WORKER_URL ====="
+          echo "$response" | jq -r '
+            (.result.deployment_configs.production.env_vars // {}) as $vars |
+            if $vars.VITE_ENA_WORKER_URL then
+              "FOUND: " + ($vars.VITE_ENA_WORKER_URL.value // "value not exposed by API")
+            else
+              "MISSING: VITE_ENA_WORKER_URL is not configured in Production."
+            end
+          '
+
+          echo "===== PREVIEW VITE_ENA_WORKER_URL ====="
+          echo "$response" | jq -r '
+            (.result.deployment_configs.preview.env_vars // {}) as $vars |
+            if $vars.VITE_ENA_WORKER_URL then
+              "FOUND: " + ($vars.VITE_ENA_WORKER_URL.value // "value not exposed by API")
+            else
+              "MISSING: VITE_ENA_WORKER_URL is not configured in Preview."
+            end
+          '
+
+          echo "===== OTHER ENVIRONMENT VALUES ====="
+          echo "Other environment variable values are intentionally not displayed."
