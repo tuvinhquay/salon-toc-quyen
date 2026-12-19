@@ -4,7 +4,7 @@ import type { CustomerInput, ProductInput } from '../db/schema'
 export function parseCustomerCreateCommand(prompt: string): CustomerInput | null {
   const match = prompt.match(/(?:thêm|tạo|lập|đăng ký)\s+(?:mới\s+)?khách hàng(?:\s+mới)?\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|điện thoại|email|ghi chú)(?:\s|[:=]|$)|$)/i)
   if (!match) return null
-  const fullName = match[1].trim().replace(/[,.\s]+$/, '')
+  const fullName = match[1].trim().replace(/[,\.\s]+$/, '')
   if (fullName.length < 2) return null
   const phoneLabelPresent = /(?:sđt|số điện thoại|điện thoại)\s*[:=]?/i.test(prompt)
   const phoneMatch = prompt.match(/(?:sđt|số điện thoại|điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)
@@ -26,9 +26,8 @@ export function parseCustomerPhoneUpdate(prompt: string): { name: string; phone:
   const phone = phoneMatch[1].trim()
   const digits = phone.replace(/\D/g, '')
   if (digits.length < 9 || digits.length > 11) return null
-  return { name: nameMatch[1].trim().replace(/[,.\s]+$/, ''), phone }
+  return { name: nameMatch[1].trim().replace(/[,\.\s]+$/, ''), phone }
 }
-
 
 export type ParsedProductCreateCommand = {
   input: ProductInput
@@ -36,35 +35,65 @@ export type ParsedProductCreateCommand = {
   unitCostVnd: number | null
 }
 
-/** Parse an explicit product name, SKU, sale price, cost and opening quantity. */
+const normalizeVietnamese = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+
+function parseVnd(raw: string, unit?: string): number | null {
+  const value = Number(raw.replace(/[.,\s]/g, ''))
+  const multiplier = /^(triệu|trieu)$/i.test(unit ?? '') ? 1_000_000
+    : /^(nghìn|nghin|ngàn|ngan|k)$/i.test(unit ?? '') ? 1000 : 1
+  return Number.isSafeInteger(Math.round(value * multiplier)) && Number.isFinite(value) && value >= 0
+    ? Math.round(value * multiplier)
+    : null
+}
+
+/**
+ * Accept natural Vietnamese requests such as:
+ * "Em hãy thử tạo một sản phẩm mẫu về dầu gội đầu giá 258k".
+ * SKU, opening quantity and unit cost are optional at draft time; the UI
+ * collects the missing inventory details and always asks for confirmation.
+ */
 export function parseProductCreateCommand(prompt: string): ParsedProductCreateCommand | null {
-  const nameMatch = prompt.match(/^(?:(?:thêm|tạo|nhập|bổ sung)\s+(?:(?:sản phẩm)\s+)?(?:mới\s+)?(?:tên\s+)?)?(.+?)(?=\s*,?\s*(?:mã|sku)\s+)/i)
+  const priceMatch = prompt.match(/(?:giá(?:\s*bán)?|gia(?:\s*ban)?)\s*[:=]?\s*([\d][\d.,]*)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
   const skuMatch = prompt.match(/(?:mã\s*(?:sku\s*)?|sku)\s*[:=]?\s*([a-z0-9-]+)/i)
-  const saleMatch = prompt.match(/giá bán\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
-  if (!nameMatch || !skuMatch || !saleMatch) return null
+  if (!priceMatch || priceMatch.index === undefined) return null
 
-  const toVnd = (raw: string, unit?: string) => {
-    const value = Number(raw.replace(/[.,\s]/g, ''))
-    const multiplier = /^(triệu|trieu)$/i.test(unit ?? '') ? 1_000_000
-      : /^(nghìn|nghin|ngàn|ngan|k)$/i.test(unit ?? '') ? 1000 : 1
-    return Number.isFinite(value) && value >= 0 ? Math.round(value * multiplier) : null
-  }
-  const name = nameMatch[1].trim().replace(/[,.\s]+$/, '')
-  const sku = skuMatch[1].trim().toUpperCase()
-  const salePriceVnd = toVnd(saleMatch[1], saleMatch[2])
-  if (name.length < 2 || !sku || salePriceVnd === null) return null
+  let name = prompt.slice(0, priceMatch.index).trim()
+  name = name
+    .replace(/^[\s,]*(?:(?:em|anh|chị|bạn)\s+)?(?:hãy\s+)?(?:thử\s+)?(?:giúp\s+(?:em|anh|mình)\s+)?(?:tạo|thêm|nhập|bổ sung)\s+/i, '')
+    .replace(/^\s*(?:một|1)\s+/i, '')
+    .replace(/^\s*(?:sản phẩm|mặt hàng|hàng hóa)\s+/i, '')
+    .replace(/^\s*(?:mẫu|mới)\s+/i, '')
+    .replace(/^\s*(?:về|tên)\s+/i, '')
+    .replace(/\s+(?:mẫu|mới)$/i, '')
+    .replace(/^[,\s]+|[,\s.]+$/g, '')
+  // Remove a leading product descriptor left after stripping a command prefix.
+  name = name.replace(/^(?:sản phẩm|mặt hàng|hàng hóa)\s+/i, '').trim()
+  if (name.length < 2) return null
 
+  const salePriceVnd = parseVnd(priceMatch[1], priceMatch[2])
+  if (salePriceVnd === null) return null
   const costMatch = prompt.match(/giá vốn\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
   const quantityMatch = prompt.match(/(?:số lượng nhập ban đầu|số lượng nhập|nhập ban đầu|tồn đầu|số lượng)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i)
-  const unitMatch = prompt.match(/đơn vị\s*(?:là|:)??\s*([a-zA-ZÀ-ỹ]+)\b/i)
+  const unitMatch = prompt.match(/đơn vị\s*(?:là|:)?\s*([a-zA-ZÀ-ỹ]+)\b/i)
   const unit = unitMatch?.[1]?.trim().toLocaleLowerCase('vi') ?? (/(hũ|hu|sáp|sap)/i.test(name) ? 'hũ' : 'chai')
-  const unitCostVnd = costMatch ? toVnd(costMatch[1], costMatch[2]) : null
+  const unitCostVnd = costMatch ? parseVnd(costMatch[1], costMatch[2]) : null
   const quantity = quantityMatch ? Number(quantityMatch[1].replace(',', '.')) : null
   if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) return null
 
-  const category = /(keo|sáp|sap|gel|wax|xịt|xit)/i.test(name) ? 'Tạo kiểu' : 'Chăm sóc tóc'
+  const normalizedName = normalizeVietnamese(name)
+  const category = /(keo|sap|gel|wax|xit)/.test(normalizedName) ? 'Tạo kiểu' : 'Chăm sóc tóc'
   return {
-    input: { name, sku, category, unit, salePriceVnd, trackingMode: 'lot', minimumStock: 0, active: true, customFields: {} },
+    input: {
+      name,
+      sku: skuMatch?.[1]?.trim().toUpperCase() ?? '',
+      category,
+      unit,
+      salePriceVnd,
+      trackingMode: 'lot',
+      minimumStock: 0,
+      active: true,
+      customFields: {},
+    },
     quantity,
     unitCostVnd,
   }
