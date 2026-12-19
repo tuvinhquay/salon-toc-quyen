@@ -1,0 +1,80 @@
+name: Connect ENA Worker to Production Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  connect-and-deploy:
+    name: Configure Pages and trigger production deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout ENA production source
+        uses: actions/checkout@v4
+        with:
+          ref: phase-58-owner-simple-operations-ena
+          fetch-depth: 0
+
+      - name: Configure Pages production branch and Worker URL
+        id: configure
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/salon-toc-quyen"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+
+          current="$(curl --fail-with-body --silent --show-error "${headers[@]}" "$api")"
+          echo "$current" | jq -e '.success == true' >/dev/null
+
+          # Preserve all existing Pages environment variables; only add/update the public Worker URL.
+          production="$(echo "$current" | jq '.result.deployment_configs.production.env_vars // {} | . + {"VITE_ENA_WORKER_URL":{"type":"plain_text","value":"https://salon-quyen-ena-ai.tuvinhquay.workers.dev"}}')"
+          preview="$(echo "$current" | jq '.result.deployment_configs.preview.env_vars // {} | . + {"VITE_ENA_WORKER_URL":{"type":"plain_text","value":"https://salon-quyen-ena-ai.tuvinhquay.workers.dev"}}')"
+
+          payload="$(jq -n --arg branch "phase-58-owner-simple-operations-ena" --argjson prod "$production" --argjson prev "$preview" '{
+            production_branch: $branch,
+            deployment_configs: {
+              production: {env_vars: $prod},
+              preview: {env_vars: $prev}
+            }
+          }')"
+
+          updated="$(curl --fail-with-body --silent --show-error -X PATCH "${headers[@]}" --data "$payload" "$api")"
+          echo "$updated" | jq -e '.success == true' >/dev/null
+          echo "Pages production branch set to phase-58-owner-simple-operations-ena."
+          echo "Worker URL configured for Production and Preview."
+          echo "Existing environment variables were preserved."
+
+      - name: Trigger Cloudflare Pages production build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore(pages): trigger production deploy with ENA Worker configuration"
+          git push origin HEAD:phase-58-owner-simple-operations-ena
+          echo "Pushed an empty trigger commit; no application source files were changed."
+
+      - name: Verify Pages settings after update
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/salon-toc-quyen"
+          result="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
+          echo "$result" | jq -e '.success == true' >/dev/null
+          echo "$result" | jq -r '
+            "Production branch: " + (.result.production_branch // "unknown"),
+            "Production Worker URL: " + (.result.deployment_configs.production.env_vars.VITE_ENA_WORKER_URL.value // "MISSING"),
+            "Preview Worker URL: " + (.result.deployment_configs.preview.env_vars.VITE_ENA_WORKER_URL.value // "MISSING")
+          '
