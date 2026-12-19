@@ -389,17 +389,17 @@ export function AssistantPage() {
       if (createProductIntent) {
         const parsed = parseProductCreateCommand(prompt)
         if (!parsed) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho, không phải xem hướng dẫn. Anh cho em tên sản phẩm trước nhé. Ví dụ: “Dầu gội phục hồi”. Sau đó em sẽ hỏi mã hàng, giá bán, giá vốn và số lượng nhập. Em chỉ lưu khi anh xem lại và xác nhận.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho. Anh gửi tên sản phẩm và giá bán (ví dụ: “Dầu gội đầu giá 258k”) nhé. Em sẽ tự chuẩn bị bản nháp; nếu chưa có mã hàng, số lượng nhập hoặc giá vốn, em sẽ hỏi đúng phần còn thiếu. Em chỉ ghi vào kho sau khi anh xem lại và xác nhận.', source: 'local' }])
           return
         }
         const existing = await listProducts(actor)
-        if (existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
+        if (parsed.input.sku && existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Mã SKU ' + parsed.input.sku + ' đã tồn tại. Em không tạo bản trùng; hãy yêu cầu sửa sản phẩm theo mã SKU này.', source: 'local' }])
           return
         }
         setPendingProductAction({ kind: 'create', phase: parsed.quantity && parsed.unitCostVnd !== null ? 'confirm' : 'details', input: parsed.input, quantity: parsed.quantity, unitCostVnd: parsed.unitCostVnd })
         if (!parsed.quantity || parsed.unitCostVnd === null) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + parsed.input.sku + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + (parsed.input.sku || 'chưa đặt mã') + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
           return
         }
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Bạn xác nhận tạo sản phẩm ' + parsed.input.name + ' (SKU ' + parsed.input.sku + '), giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫, nhập ' + parsed.quantity + ' ' + parsed.input.unit + ' với giá vốn ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫/đơn vị? Gõ “XÁC NHẬN” hoặc “HỦY”.', source: 'local' }])
