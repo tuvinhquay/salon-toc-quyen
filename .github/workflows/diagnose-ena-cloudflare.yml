@@ -1,0 +1,57 @@
+name: Diagnose ENA Cloudflare Connection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: Read-only Cloudflare and ENA checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify Cloudflare credentials and list Pages projects
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing Cloudflare repository secrets."
+            exit 1
+          fi
+          echo "===== CLOUDFLARE AUTHENTICATION ====="
+          npx --yes wrangler@4 whoami
+          echo "===== CLOUDFLARE PAGES PROJECTS (READ ONLY) ====="
+          npx --yes wrangler@4 pages project list
+
+      - name: Check deployed ENA Worker status
+        run: |
+          echo "===== ENA WORKER STATUS ====="
+          curl --fail-with-body --silent --show-error \
+            -H "Origin: https://salon-toc-quyen.pages.dev" \
+            "https://salon-quyen-ena-ai.tuvinhquay.workers.dev/api/gemini/status"
+
+      - name: Check application Worker URL configuration
+        run: |
+          echo
+          echo "===== SOURCE REFERENCES ====="
+          if grep -R -n --exclude-dir=node_modules --exclude-dir=.git \
+            --exclude='*.lock' "VITE_ENA_WORKER_URL" .; then
+            echo "Found VITE_ENA_WORKER_URL references in source."
+          else
+            echo "No VITE_ENA_WORKER_URL reference found in tracked source."
+          fi
+          echo "===== BUILD CONFIG FILES ====="
+          find . -maxdepth 3 \( -name '.env*' -o -name 'wrangler.toml' \) \
+            -not -path './node_modules/*' -print
