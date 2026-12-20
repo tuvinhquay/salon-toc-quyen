@@ -1,0 +1,56 @@
+name: Inspect Salon Firebase Pages Configuration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-firebase-env:
+    name: Check Firebase variable presence without exposing values
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect Production and Preview Firebase configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/salon-toc-quyen"
+          response="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
+          echo "$response" | jq -e '.success == true' >/dev/null
+
+          check_env() {
+            local environment="$1"
+            local vars
+            vars="$(echo "$response" | jq -c ".result.deployment_configs.$environment.env_vars // {}")"
+            echo "=== $environment: variable presence only (values are never printed) ==="
+            for key in \
+              VITE_FIREBASE_API_KEY \
+              VITE_FIREBASE_AUTH_DOMAIN \
+              VITE_FIREBASE_PROJECT_ID \
+              VITE_FIREBASE_STORAGE_BUCKET \
+              VITE_FIREBASE_MESSAGING_SENDER_ID \
+              VITE_FIREBASE_APP_ID \
+              VITE_FIREBASE_MEASUREMENT_ID \
+              VITE_RECAPTCHA_ENTERPRISE_SITE_KEY \
+              VITE_ENA_WORKER_URL
+            do
+              if echo "$vars" | jq -e --arg key "$key" 'has($key)' >/dev/null; then
+                echo "PRESENT: $key"
+              else
+                echo "MISSING: $key"
+              fi
+            done
+          }
+
+          echo "Project: $(echo "$response" | jq -r '.result.name')"
+          echo "Production branch: $(echo "$response" | jq -r '.result.production_branch')"
+          check_env production
+          check_env preview
