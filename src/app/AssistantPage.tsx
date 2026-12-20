@@ -88,9 +88,7 @@ export function AssistantPage() {
   const [geminiTestState, setGeminiTestState] = useState<'idle' | 'testing' | 'success' | 'failed'>('idle')
   const [geminiTestMessage, setGeminiTestMessage] = useState<string | null>(null)
   const chatRef = useRef<HTMLDivElement | null>(null)
-  const stickToLatestRef = useRef(true)
   const lastAssistantMessageIdRef = useRef('welcome')
-  const [showLatest, setShowLatest] = useState(false)
   const geminiReady = isGeminiAssistantReady()
   const geminiConfigStatus = getGeminiConfigurationStatus()
 
@@ -140,37 +138,22 @@ export function AssistantPage() {
   useLayoutEffect(() => {
     const node = chatRef.current
     if (!node) return
-    if (stickToLatestRef.current) {
-      node.scrollTop = node.scrollHeight
-      setShowLatest(false)
-    } else {
-      setShowLatest(true)
-    }
+    node.scrollTop = node.scrollHeight
+    clearEnaUnreadCount()
   }, [messages, busy])
 
   useEffect(() => {
     const latestAssistant = [...messages].reverse().find(message => message.role === 'assistant')
     if (!latestAssistant || latestAssistant.id === lastAssistantMessageIdRef.current) return
     lastAssistantMessageIdRef.current = latestAssistant.id
-    if (!stickToLatestRef.current) incrementEnaUnreadCount()
+    if (document.visibilityState !== 'visible') incrementEnaUnreadCount()
   }, [messages])
 
   function handleChatScroll() {
     const node = chatRef.current
     if (!node) return
     const atLatest = node.scrollHeight - node.clientHeight - node.scrollTop < 72
-    stickToLatestRef.current = atLatest
     if (atLatest) clearEnaUnreadCount()
-    setShowLatest(!atLatest)
-  }
-
-  function goToLatest() {
-    const node = chatRef.current
-    if (!node) return
-    stickToLatestRef.current = true
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
-    clearEnaUnreadCount()
-    setShowLatest(false)
   }
 
   async function refreshLongTermMemories() {
@@ -200,8 +183,6 @@ export function AssistantPage() {
     setQuestion('')
     setError(null)
     setAdviserNotice(null)
-    stickToLatestRef.current = true
-    setShowLatest(false)
     setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'user', content: prompt }])
     setBusy(true)
     setBusyLabel('Em đang xử lý yêu cầu…')
@@ -521,7 +502,7 @@ export function AssistantPage() {
       setGeminiTestState('failed')
       const detail = getGeminiErrorDetails(cause)
       const normalized = detail.toLowerCase()
-      const summary = /ENA_WORKER_URL_MISSING/.test(normalized) ? 'Chưa cấu hình địa chỉ Cloudflare Worker cho bản ứng dụng này.' : /ENA_AUTH_REQUIRED|ENA_AUTH_INVALID/.test(normalized) ? 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Hãy đăng xuất rồi đăng nhập lại.' : /ENA_OWNER_REQUIRED/.test(normalized) ? 'Tài khoản hiện tại không có quyền Owner đang hoạt động trong salon. ENA đã từ chối yêu cầu.' : /ENA_MEMBERSHIP_CHECK_UNAVAILABLE/.test(normalized) ? 'Không xác minh được quyền Owner từ Firestore. Kiểm tra mạng và Firebase Rules; ENA không đọc dữ liệu khi chưa xác minh được quyền.' : /CORS_ORIGIN_NOT_ALLOWED/.test(normalized) ? 'Địa chỉ ứng dụng chưa nằm trong ALLOWED_ORIGINS của Cloudflare Worker.' : /GEMINI_WORKER_SECRET_MISSING/.test(normalized) ? 'Cloudflare Worker chưa được cấu hình Secret GEMINI_API_KEY.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini đang lưu trên Cloudflare Worker. Hãy kiểm tra khóa trong Cloudflare, không gửi khóa vào cuộc trò chuyện.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang chạm giới hạn sử dụng. Bạn thử lại sau nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
+      const summary = /ENA_WORKER_URL_MISSING/.test(normalized) ? 'Chưa cấu hình địa chỉ Cloudflare Worker cho bản ứng dụng này.' : /ENA_AUTH_REQUIRED|ENA_AUTH_INVALID/.test(normalized) ? 'Phiên Firebase không hợp lệ. ENA đã thử làm mới token an toàn; nếu lỗi còn tiếp diễn, hãy đăng xuất rồi đăng nhập lại.' : /ENA_OWNER_REQUIRED/.test(normalized) ? 'Tài khoản hiện tại không có quyền Owner đang hoạt động trong salon. ENA đã từ chối yêu cầu.' : /ENA_MEMBERSHIP_CHECK_UNAVAILABLE/.test(normalized) ? 'Không xác minh được quyền Owner từ Firestore. Kiểm tra mạng và Firebase Rules; ENA không đọc dữ liệu khi chưa xác minh được quyền.' : /CORS_ORIGIN_NOT_ALLOWED/.test(normalized) ? 'Địa chỉ ứng dụng chưa nằm trong ALLOWED_ORIGINS của Cloudflare Worker.' : /GEMINI_WORKER_SECRET_MISSING/.test(normalized) ? 'Cloudflare Worker chưa được cấu hình Secret GEMINI_API_KEY.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini đang lưu trên Cloudflare Worker. Hãy kiểm tra khóa trong Cloudflare, không gửi khóa vào cuộc trò chuyện.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang chạm giới hạn sử dụng. Bạn thử lại sau nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
       setGeminiTestMessage(summary + '\nChi tiết: ' + detail)
     }
   }
@@ -563,6 +544,7 @@ export function AssistantPage() {
     
     {!geminiConfigStatus.expectedProject && <p className="assistant-adviser-note" role="alert">Cảnh báo: Firebase hiện đang kết nối project “{geminiConfigStatus.firebaseProjectId || 'chưa cấu hình'}”, không phải “salonquyen-f21fa”. Cảnh báo này liên quan Firebase Auth/Firestore; Gemini AI Studio dùng khóa riêng GEMINI_API_KEY nên đây không tự động là nguyên nhân lỗi Gemini.</p>}
     {geminiTestMessage && <p className={geminiTestState === 'success' ? 'assistant-gemini-test-success' : 'assistant-adviser-note'} role="status" style={{ whiteSpace: 'pre-wrap' }}>{geminiTestMessage}</p>}
+    <div className="assistant-conversation-panel">
     <div className="assistant-chat" aria-live="polite" aria-relevant="additions" ref={chatRef} onScroll={handleChatScroll}>
       {messages.map(message => <article className={'assistant-message ' + message.role} key={message.id}>
         <span className="assistant-message-icon">{message.role === 'assistant' ? <Bot size={17}/> : <UserRound size={17}/>}</span>
@@ -575,12 +557,12 @@ export function AssistantPage() {
     </div>
     
     {adviserNotice && <div className="assistant-adviser-note" role="status">{adviserNotice}</div>}
-    {showLatest && <button type="button" className="assistant-latest-button" onClick={goToLatest}>↓ Tin nhắn mới</button>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <form className="assistant-composer" onSubmit={submit}>
       <textarea aria-label="Nhập câu hỏi cho trợ lý" rows={3} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Hỏi về công việc, cách dùng app, doanh thu, khách hàng hoặc kho…" />
       <button className="primary-button" disabled={busy || !question.trim()}><Send size={16}/> Gửi câu hỏi</button>
     </form>
+    </div>
     <details className="assistant-extra-panel"><summary>Gợi ý và ghi nhớ</summary>
     <div className="assistant-suggestions"><div className="assistant-section-title">Gợi ý câu hỏi</div><div>{suggestions.map(item => <button key={item} type="button" className="assistant-suggestion" onClick={() => void send(item)} disabled={busy}>{item}</button>)}</div></div>
     <div className="assistant-memory">
