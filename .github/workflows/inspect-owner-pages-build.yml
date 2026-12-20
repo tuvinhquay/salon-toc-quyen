@@ -1,0 +1,46 @@
+name: Inspect Salon Owner Pages Build Settings
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect Cloudflare Pages project without changing it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/salon-toc-quyen"
+          project="$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
+          echo "$project" | jq -e '.success == true' >/dev/null
+          echo "=== Pages build configuration (read-only) ==="
+          echo "$project" | jq '{
+            name: .result.name,
+            production_branch: .result.production_branch,
+            build_config: {
+              build_command: .result.build_config.build_command,
+              destination_dir: .result.build_config.destination_dir,
+              root_dir: .result.build_config.root_dir,
+              web_analytics_tag: (.result.build_config.web_analytics_tag // null)
+            }
+          }'
+          echo "=== Latest deployments ==="
+          deployments="$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?per_page=5")"
+          echo "$deployments" | jq -e '.success == true' >/dev/null
+          echo "$deployments" | jq '[.result[] | {
+            id,
+            environment,
+            url,
+            created_on,
+            latest_stage: .latest_stage.name,
+            latest_stage_status: .latest_stage.status,
+            deployment_trigger: .deployment_trigger.metadata.branch
+          }]'
