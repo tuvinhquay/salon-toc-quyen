@@ -28,8 +28,7 @@ async function requestGemini(prompt: string, timeoutMs: number, temperature: num
   if (!workerUrl) throw new Error('ENA_WORKER_URL_MISSING')
   const currentUser = firebaseAuth?.currentUser
   if (!currentUser) throw new Error('ENA_AUTH_REQUIRED')
-  const idToken = await currentUser.getIdToken()
-  const response = await withTimeout(fetch(workerUrl + '/api/gemini', {
+  const makeRequest = (idToken: string) => withTimeout(fetch(workerUrl + '/api/gemini', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -38,7 +37,14 @@ async function requestGemini(prompt: string, timeoutMs: number, temperature: num
     cache: 'no-store',
     body: JSON.stringify({ prompt, temperature, maxOutputTokens }),
   }), timeoutMs)
-  const payload = await response.json().catch(() => ({})) as GeminiProxyResponse
+
+  let response = await makeRequest(await currentUser.getIdToken())
+  let payload = await response.json().catch(() => ({})) as GeminiProxyResponse
+  // Refresh a cached Firebase ID token once if the Worker explicitly rejects it.
+  if (response.status === 401 && payload.error === 'ENA_AUTH_INVALID') {
+    response = await makeRequest(await currentUser.getIdToken(true))
+    payload = await response.json().catch(() => ({})) as GeminiProxyResponse
+  }
   if (!response.ok) throw new Error(payload.error || 'GEMINI_WORKER_HTTP_' + response.status)
   const answer = payload.text?.trim()
   if (!answer) throw new Error('GEMINI_EMPTY_RESPONSE')
