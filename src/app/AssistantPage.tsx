@@ -368,7 +368,14 @@ export function AssistantPage() {
 
       const createProductIntent = (/(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang|hang hoa)/.test(normalizedPrompt)) || (/(?:ma|sku)\\s*[:=]?\\s*[a-z0-9-]+/.test(normalizedPrompt) && /gia ban/.test(normalizedPrompt) && /gia von/.test(normalizedPrompt))
       if (createProductIntent) {
-        const parsed = parseProductCreateCommand(prompt)
+        // Khi chủ tiệm giao ENA tự chọn một mặt hàng mẫu, tạo bản nháp thật trong luồng kho
+        // với số liệu được ghi rõ là đề xuất; tuyệt đối chưa ghi tồn kho trước khi xác nhận.
+        const delegatedSample = /(tuy em|tuy ban|em tu chon|tu chon|em muon chon|cai nao cung duoc|lam ngay|tu em quyet|em tu quyet)/.test(normalizedPrompt)
+          && /(mau|vi du|san pham|dau goi|vat tu)/.test(normalizedPrompt)
+        const samplePrompt = delegatedSample
+          ? 'Dầu gội phục hồi cao cấp Tóc Quyền Care giá bán 280k giá vốn 120k số lượng nhập 20'
+          : prompt
+        const parsed = parseProductCreateCommand(samplePrompt)
         if (!parsed) {
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho. Anh gửi tên sản phẩm và giá bán (ví dụ: “Dầu gội đầu giá 258k”) nhé. Em sẽ tự chuẩn bị bản nháp; nếu chưa có mã hàng, số lượng nhập hoặc giá vốn, em sẽ hỏi đúng phần còn thiếu. Em chỉ ghi vào kho sau khi anh xem lại và xác nhận.', source: 'local' }])
           return
@@ -380,10 +387,10 @@ export function AssistantPage() {
         }
         setPendingProductAction({ kind: 'create', phase: parsed.quantity && parsed.unitCostVnd !== null ? 'confirm' : 'details', input: parsed.input, quantity: parsed.quantity, unitCostVnd: parsed.unitCostVnd })
         if (!parsed.quantity || parsed.unitCostVnd === null) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + (parsed.input.sku || 'chưa đặt mã') + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: (delegatedSample ? 'Em đề xuất một mặt hàng mẫu để anh xem trước (các con số bên dưới chỉ là giả định):\n' : 'Em đã nhận thông tin sản phẩm:\n') + parsed.input.name + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi vào kho chính xác, cần có số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa có dữ liệu nào được lưu.', source: 'local' }])
           return
         }
-        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Bạn xác nhận tạo sản phẩm ' + parsed.input.name + ' (SKU ' + parsed.input.sku + '), giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫, nhập ' + parsed.quantity + ' ' + parsed.input.unit + ' với giá vốn ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫/đơn vị? Gõ “XÁC NHẬN” hoặc “HỦY”.', source: 'local' }])
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: (delegatedSample ? 'Đây là mặt hàng mẫu em tự đề xuất. Các con số đều là giả định, chưa phải số liệu thật của tiệm.\n\n' : '') + 'Anh xem lại thông tin trước khi lưu:\n' + parsed.input.name + '\nGiá bán: ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫\nSố lượng nhập: ' + parsed.quantity + ' ' + parsed.input.unit + '\nGiá vốn mỗi đơn vị: ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫\n\nGõ “XÁC NHẬN” để lưu vào kho hoặc “HỦY” để bỏ qua.', source: 'local' }])
         return
       }
 
@@ -533,8 +540,8 @@ export function AssistantPage() {
 
   return <section className="work-page assistant-page">
     <div className="work-intro">
-      <div><small>ENA · TRỢ LÝ ĐIỀU HÀNH SALON</small><h2>ENA – Trợ lý điều hành</h2><p>Một trợ lý duy nhất giúp anh tra cứu dữ liệu, quản lý công việc và thực hiện thao tác có xác nhận.</p></div>
-      <span className="assistant-role-badge">OWNER</span>
+      <div><small>ENA · TRỢ LÝ QUẢN LÝ TIỆM</small><h2>ENA – Trợ lý quản lý tiệm</h2><p>Giúp anh xem tình hình tiệm, tìm thông tin và thực hiện công việc sau khi anh xác nhận.</p></div>
+      <span className="assistant-role-badge">Chủ tiệm</span>
     </div>
     <div className="assistant-status-row">
       <div><span className="assistant-status-dot"/> ENA sẵn sàng</div>
@@ -549,7 +556,7 @@ export function AssistantPage() {
       {messages.map(message => <article className={'assistant-message ' + message.role} key={message.id}>
         <span className="assistant-message-icon">{message.role === 'assistant' ? <Bot size={17}/> : <UserRound size={17}/>}</span>
         <div className="assistant-message-body">
-          <small>{message.role === 'assistant' ? 'ENA · TRỢ LÝ ĐIỀU HÀNH' : 'BẠN'}</small>
+          <small>{message.role === 'assistant' ? 'ENA · TRỢ LÝ QUẢN LÝ TIỆM' : 'ANH'}</small>
           <div className="assistant-message-content">{message.content.split('\n').map((line, index) => <p key={index}>{line.replaceAll('**', '').replaceAll('_', '') || '\u00a0'}</p>)}</div>
         </div>
       </article>)}
