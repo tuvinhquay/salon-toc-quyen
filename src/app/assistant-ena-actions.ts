@@ -47,8 +47,8 @@ export function parseMaterialConsumptionCommand(prompt: string, products: Produc
   const quantityMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:chai|hũ|hu|tuýp|tuyt|kg|g|ml|lít|lit|cái|cai)?/i)
   const quantity = quantityMatch ? Number(quantityMatch[1].replace(',', '.')) : NaN
   if (!Number.isFinite(quantity) || quantity <= 0) return null
-  const serviceMatch = prompt.match(/(?:cho|dùng cho|dung cho|trong dịch vụ|trong dich vu|cho dịch vụ|cho dich vu)\s+(.+)$/i)
-  const serviceName = serviceMatch?.[1]?.trim().replace(/[,.\s]+$/, '') ?? ''
+  const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu|trong dịch vụ|trong dich vu|dùng cho|dung cho|cho)\s+(.+)$/i)
+  const serviceName = (serviceMatch?.[1] ?? '').trim().replace(/^(?:dịch vụ|dich vu)\s+/i, '').replace(/[,.\s]+$/, '')
   if (serviceName.length < 2) return null
   const matches = products.filter(product => product.active && normalized.includes(normalizeVietnamese(product.name)))
   if (matches.length !== 1) return null
