@@ -140,7 +140,8 @@ function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRa
         const name = item.productNameSnapshot || product?.name || 'Vật tư không còn trong danh mục'
         const current = usage.get(item.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
         current.quantity += item.quantity
-        current.services.set(line.description, (current.services.get(line.description) ?? 0) + item.quantity)
+        const serviceName = snapshot.services.find(service => service.id === line.referenceId)?.name ?? 'Dịch vụ không còn trong danh mục'
+        current.services.set(serviceName, (current.services.get(serviceName) ?? 0) + item.quantity)
         usage.set(item.productId, current)
       }
     }
