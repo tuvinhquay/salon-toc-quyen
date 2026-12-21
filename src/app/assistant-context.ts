@@ -2,7 +2,8 @@ import { salonDb } from '../db/database'
 
 /**
  * Build a privacy-minimized, read-only snapshot for the salon assistant.
- * Never send names, phone numbers, emails, notes, formulas, invoice lines or payment references.
+ * Never send customer/staff names, phone numbers, emails, notes, formulas, full invoice lines or payment references.
+ * Product names and aggregated stock/material usage are included only after Owner consent.
  */
 export async function buildOwnerAssistantContext(salonId: string, now = new Date()): Promise<string> {
   if (!salonId.trim()) throw new Error('Không xác định được salon hiện tại.')
