@@ -303,7 +303,7 @@ export function AssistantPage() {
         if (/^(xac nhan|xac nhan xuat vat tu|dong y|luu)$/.test(normalizedPrompt.trim())) {
           const saved = await recordMaterialConsumption(actor, pendingMaterialConsumption.product.id, pendingMaterialConsumption.quantity, pendingMaterialConsumption.serviceName)
           setPendingMaterialConsumption(null)
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã ghi nhận xuất kho vật tư thành công.\\n' + saved.product.name + ': ' + saved.quantity + ' ' + saved.product.unit + ' dùng cho ' + pendingMaterialConsumption.serviceName + '.\\nTồn còn lại: ' + saved.remainingStock + ' ' + saved.product.unit + '. Lịch sử xuất kho và nhật ký thao tác đã được lưu trên thiết bị này.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã ghi nhận xuất kho vật tư thành công.\n' + saved.product.name + ': ' + saved.quantity + ' ' + saved.product.unit + ' dùng cho ' + pendingMaterialConsumption.serviceName + '.\nTồn còn lại: ' + saved.remainingStock + ' ' + saved.product.unit + '. Lịch sử xuất kho và nhật ký thao tác đã được lưu trên thiết bị này.', source: 'local' }])
           return
         }
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ anh xác nhận xuất kho vật tư. Gõ “XÁC NHẬN XUẤT VẬT TƯ” để ghi sổ hoặc “HỦY” để dừng.', source: 'local' }])
@@ -364,7 +364,7 @@ export function AssistantPage() {
       }
 
       const materialWriteIntent = /(ghi nhan|xuat kho|tru kho)/.test(normalizedPrompt)
-        || (/(da dung|su dung|tieu hao)/.test(normalizedPrompt) && /\\d/.test(prompt))
+        || (/(da dung|su dung|tieu hao)/.test(normalizedPrompt) && /\d/.test(prompt))
       if (materialWriteIntent && /(vat tu|nguyen lieu|dau goi|thuoc nhuom)/.test(normalizedPrompt)) {
         const products = await listProducts(actor)
         const parsed = parseMaterialConsumptionCommand(prompt, products)
@@ -380,7 +380,7 @@ export function AssistantPage() {
           return
         }
         setPendingMaterialConsumption({ product: parsed.product, quantity: parsed.quantity, serviceName: parsed.serviceName })
-        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Anh kiểm tra bản ghi xuất kho vật tư trước khi lưu nhé:\\nVật tư: ' + parsed.product.name + '\\nSố lượng dùng: ' + parsed.quantity + ' ' + parsed.product.unit + '\\nDùng cho dịch vụ: ' + parsed.serviceName + '\\nTồn hiện tại: ' + available + ' ' + parsed.product.unit + '\\nTồn dự kiến sau khi ghi: ' + (available - parsed.quantity) + ' ' + parsed.product.unit + '\\n\\nĐây là lần xuất kho riêng, không gắn với hóa đơn. Nếu vật tư đã được trừ tự động khi lập hóa đơn dịch vụ thì không ghi thêm lần nữa để tránh trừ trùng.\\n\\nGõ “XÁC NHẬN XUẤT VẬT TƯ” để lưu hoặc “HỦY” để dừng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Anh kiểm tra bản ghi xuất kho vật tư trước khi lưu nhé:\nVật tư: ' + parsed.product.name + '\nSố lượng dùng: ' + parsed.quantity + ' ' + parsed.product.unit + '\nDùng cho dịch vụ: ' + parsed.serviceName + '\nTồn hiện tại: ' + available + ' ' + parsed.product.unit + '\nTồn dự kiến sau khi ghi: ' + (available - parsed.quantity) + ' ' + parsed.product.unit + '\n\nĐây là lần xuất kho riêng, không gắn với hóa đơn. Nếu vật tư đã được trừ tự động khi lập hóa đơn dịch vụ thì không ghi thêm lần nữa để tránh trừ trùng.\n\nGõ “XÁC NHẬN XUẤT VẬT TƯ” để lưu hoặc “HỦY” để dừng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
         return
       }
 
@@ -488,7 +488,7 @@ export function AssistantPage() {
           const remembered = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
           const memoryContext = remembered.length ? '\n\nKý ức nội bộ liên quan (đã lọc; không gồm ký ức khách hàng):\n' + remembered.map(item => '• ' + item.summary).join('\n').slice(0, 900) : ''
           const guideContext = answerFromGuide(prompt)
-          const geminiQuestion = guideContext ? prompt + '\\n\\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\\n' + guideContext.slice(0, 2200) : prompt
+          const geminiQuestion = guideContext ? prompt + '\n\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\n' + guideContext.slice(0, 2200) : prompt
           const liveNow = await getEnaServerTime() ?? new Date()
           const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
           const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400), ownerDataContext)
