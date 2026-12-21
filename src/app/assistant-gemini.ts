@@ -129,7 +129,7 @@ export async function askGeminiConversation(question: string, role: 'owner' | 'e
     'Không yêu cầu mật khẩu, khóa API, mã đăng nhập hoặc thông tin cá nhân không cần thiết. Không tuyên bố đã đọc dữ liệu nội bộ, đã thực hiện thao tác hay đã thay đổi dữ liệu.',
     'Một vài câu hỏi gần nhất để giữ mạch hội thoại (đã giới hạn và che email/số điện thoại; không truy cập dữ liệu salon): ' + (recentQuestions || 'Chưa có.'),
     'THỜI GIAN MÁY CHỦ HIỆN TẠI (UTC): ' + new Date().toISOString(),
-    'DỮ LIỆU SALON ĐÃ ĐƯỢC ỨNG DỤNG ĐỌC AN TOÀN (chỉ đọc, không gồm thông tin định danh khách/nhân viên):\\n' + (salonContext || 'Chưa có dữ liệu salon được cung cấp.'),
+    'DỮ LIỆU SALON ĐÃ ĐƯỢC ỨNG DỤNG ĐỌC AN TOÀN (chỉ đọc, không gồm thông tin định danh khách/nhân viên):\n' + (salonContext || 'Chưa có dữ liệu salon được cung cấp.'),
     'Câu hỏi hiện tại: ' + question.slice(0, 4000),
   ].join('\n\n')
   return requestGemini(prompt, CHAT_TIMEOUT_MS, 0.65, 2048)
