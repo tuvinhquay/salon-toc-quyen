@@ -611,7 +611,7 @@ export function AssistantPage() {
     {error && <p className="form-error" role="alert">{error}</p>}
     <form className="assistant-composer" onSubmit={submit}>
       <textarea aria-label="Nhập câu hỏi cho trợ lý" rows={3} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Hỏi về công việc, cách dùng app, doanh thu, khách hàng hoặc kho…" />
-      <button className="primary-button" disabled={busy || !question.trim()}><Send size={16}/> Gửi câu hỏi</button>
+      <button className="primary-button assistant-send-button" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={busy || !question.trim()}><Send size={18}/><span>Gửi</span></button>
     </form>
     </div>
     <details className="assistant-extra-panel"><summary>Gợi ý và ghi nhớ</summary>
