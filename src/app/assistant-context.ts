@@ -53,7 +53,6 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
   const monthPayments = payments.filter(item => inRange(item.paidAt, monthStart, new Date(now.getFullYear(), now.getMonth() + 1, 1)) && item.status !== 'void')
   const monthRefunds = refunds.filter(item => inRange(item.refundedAt, monthStart, new Date(now.getFullYear(), now.getMonth() + 1, 1)))
   const monthExpenses = expenses.filter(item => inRange(item.paidAt, monthStart, new Date(now.getFullYear(), now.getMonth() + 1, 1)))
-  const activeProducts = products.filter(item => item.active)
   const productStock = activeProducts.map(product => ({
     name: product.name,
     category: product.category,
