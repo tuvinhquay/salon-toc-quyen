@@ -50,6 +50,18 @@ describe('ENA Cloudflare Worker', () => {
     expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
   })
 
+  it('provides an uncached server timestamp to approved app origins', async () => {
+    const response = await worker.fetch(new Request('https://worker.example/api/time', {
+      headers: { Origin: 'https://salon-toc-quyen.pages.dev' },
+    }), env)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    const payload = await response.json() as { iso: string; epochMs: number; timeZone: string }
+    expect(Number.isFinite(Date.parse(payload.iso))).toBe(true)
+    expect(Math.abs(Date.parse(payload.iso) - payload.epochMs)).toBeLessThan(1000)
+    expect(payload.timeZone).toBe('UTC')
+  })
+
   it('requires a Firebase ID token before querying Firestore or Gemini', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

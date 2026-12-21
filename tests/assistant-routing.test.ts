@@ -13,6 +13,7 @@ describe('assistant routing', () => {
     const cases: Array<[string, AssistantIntent]> = [
       ['Doanh thu hôm nay bao nhiêu?', 'finance'],
       ['Tìm sản phẩm dầu gội trong kho', 'inventory'],
+      ['Vật tư nào đã sử dụng cho dịch vụ tháng này?', 'inventory'],
       ['Tìm thông tin nhân viên Lan', 'staff'],
       ['Khách hàng nào đặt lịch nhiều nhất?', 'customers'],
       ['Hướng dẫn cách tạo lịch hẹn', 'guide'],

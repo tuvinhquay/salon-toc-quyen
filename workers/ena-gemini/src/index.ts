@@ -197,6 +197,10 @@ export default {
     const url = new URL(request.url)
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+    if (url.pathname === '/api/time' && request.method === 'GET') {
+      const now = new Date()
+      return json({ iso: now.toISOString(), epochMs: now.getTime(), timeZone: 'UTC' }, 200, headers)
+    }
     if (url.pathname === '/api/gemini/status' && request.method === 'GET') {
       return json({ configured: Boolean(env.GEMINI_API_KEY), model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', provider: 'Cloudflare Worker' }, 200, headers)
     }

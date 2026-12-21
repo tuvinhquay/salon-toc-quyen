@@ -1,6 +1,11 @@
 name: Deploy ENA Cloudflare Worker
 
 on:
+  push:
+    branches: [phase-58-owner-simple-operations-ena]
+    paths:
+      - 'workers/ena-gemini/**'
+      - '.github/workflows/deploy-ena-worker.yml'
   workflow_dispatch:
 
 permissions:

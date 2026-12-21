@@ -4,7 +4,7 @@ vi.mock('../src/lib/firebase', () => ({
   firebaseAuth: { currentUser: { getIdToken: vi.fn().mockResolvedValue('test-firebase-id-token') } },
 }))
 
-import { askGeminiAdviser, getGeminiConfigurationStatus, getGeminiErrorDetails, testGeminiConnection } from '../src/app/assistant-gemini'
+import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, testGeminiConnection } from '../src/app/assistant-gemini'
 
 beforeEach(() => vi.stubEnv('VITE_ENA_WORKER_URL', 'https://ena-worker.example.workers.dev'))
 afterEach(() => {
@@ -36,6 +36,16 @@ describe('ENA Gemini Cloudflare Worker gateway', () => {
     expect(requestBody.prompt).toContain('ENA có thể thực hiện thao tác salon')
     expect(requestBody.prompt).toContain('không được truy cập DB trực tiếp')
     expect(requestBody.prompt).toContain('Không trả lời chung chung rằng ENA không có quyền ghi')
+  })
+
+  it('passes approved salon inventory context into ENA conversation prompts', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: 'Trong kho có dầu gội.' }) })
+    vi.stubGlobal('fetch', fetchMock)
+    await askGeminiConversation('Trong kho còn gì?', 'owner', '', 'SẢN PHẨM: Dầu gội còn 12 chai')
+    const requestBody = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(requestBody.prompt).toContain('SẢN PHẨM: Dầu gội còn 12 chai')
+    expect(requestBody.prompt).toContain('THỜI GIAN THAM KHẢO TỪ ĐỒNG HỒ THIẾT BỊ')
+    expect(requestBody.prompt).toContain('không nói ENA không có quyền đọc dữ liệu')
   })
 
   it('describes the Worker secret without exposing a client-side API key', () => {
