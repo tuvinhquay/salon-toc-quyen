@@ -1,4 +1,5 @@
 import type { CustomerInput, ProductInput } from '../db/schema'
+import type { Product } from '../db/types'
 
 /** Parse only explicitly supplied customer fields. */
 export function parseCustomerCreateCommand(prompt: string): CustomerInput | null {
@@ -36,6 +37,23 @@ export type ParsedProductCreateCommand = {
 }
 
 const normalizeVietnamese = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+
+/** Parse an explicitly requested standalone stock-out of a named salon material. */
+export function parseMaterialConsumptionCommand(prompt: string, products: Product[]): { product: Product; quantity: number; serviceName: string } | null {
+  const normalized = normalizeVietnamese(prompt)
+  const explicitAction = /(ghi nhan|xuat kho|tru kho)/.test(normalized)
+    || (/(da dung|su dung|tieu hao)/.test(normalized) && /\d/.test(prompt))
+  if (!explicitAction) return null
+  const quantityMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:chai|hũ|hu|tuýp|tuyt|kg|g|ml|lít|lit|cái|cai)?/i)
+  const quantity = quantityMatch ? Number(quantityMatch[1].replace(',', '.')) : NaN
+  if (!Number.isFinite(quantity) || quantity <= 0) return null
+  const serviceMatch = prompt.match(/(?:cho|dùng cho|dung cho|trong dịch vụ|trong dich vu|cho dịch vụ|cho dich vu)\s+(.+)$/i)
+  const serviceName = serviceMatch?.[1]?.trim().replace(/[,.\s]+$/, '') ?? ''
+  if (serviceName.length < 2) return null
+  const matches = products.filter(product => product.active && normalized.includes(normalizeVietnamese(product.name)))
+  if (matches.length !== 1) return null
+  return { product: matches[0], quantity, serviceName }
+}
 
 function parseVnd(raw: string, unit?: string): number | null {
   const value = Number(raw.replace(/[.,\s]/g, ''))
