@@ -145,9 +145,9 @@ function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRa
     }
   }
   if (!usage.size) return 'Trong ' + range.label + ' chưa có hóa đơn dịch vụ nào ghi nhận lượng vật tư tiêu hao. Khi lập đơn dịch vụ, mục “Vật tư tiêu hao thực tế” sẽ trừ kho và lưu lịch sử để em thống kê chính xác.'
-  return '**Vật tư đã sử dụng trong ' + range.label + '**\\n' + [...usage.values()].sort((a, b) => b.quantity - a.quantity).map(item =>
+  return '**Vật tư đã sử dụng trong ' + range.label + '**\n' + [...usage.values()].sort((a, b) => b.quantity - a.quantity).map(item =>
     '• ' + item.name + ': ' + item.quantity + (item.unit ? ' ' + item.unit : '') + ' — ' + [...item.services.entries()].map(([service, quantity]) => service + ' (' + quantity + ')').join(', ')
-  ).join('\\n')
+  ).join('\n')
 }
 
 function productLookup(snapshot: Snapshot, question: string): string | null {
