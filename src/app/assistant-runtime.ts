@@ -1,5 +1,4 @@
 import { salonDb } from '../db/database'
-import { getEnaServerTime } from './assistant-gemini'
 
 export type AssistantRuntimeIntent = 'storage' | 'date_time' | 'local_data_status' | 'device_access' | null
 
@@ -12,6 +11,20 @@ export function detectAssistantRuntimeIntent(question: string): AssistantRuntime
   if (/(hom nay ngay may|ngay hom nay|hom nay thu may|ngay may|bay gio may gio|may gio roi|gio hien tai|ngay thang hien tai|cap nhat ngay thang|thoi gian hien tai|thoi gian thuc|ngay gio hien tai)/.test(q)) return 'date_time'
   if (/(ai duoc truy cap|ai co quyen|thiet bi.*duoc phep|thiet bi la|may la.*duoc phep|duoc phep truy cap|thanh vien nao|membership|quyen truy cap|bao mat.*ena|bao ve.*ena)/.test(q)) return 'device_access'
   return null
+}
+
+async function getTrustedServerTime(): Promise<Date | null> {
+  const workerUrl = (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\\/$/, '')
+  if (!workerUrl) return null
+  try {
+    const response = await fetch(workerUrl + '/api/time', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
+    if (!response.ok) return null
+    const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
+    const timestamp = typeof payload.epochMs === 'number' ? payload.epochMs : typeof payload.iso === 'string' ? Date.parse(payload.iso) : NaN
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null
+  } catch {
+    return null
+  }
 }
 
 function currentVietnamDateTime(now: Date): string {
@@ -84,7 +97,7 @@ export async function answerAssistantRuntimeQuestion(salonId: string, question: 
   const intent = detectAssistantRuntimeIntent(question)
   if (!intent) return null
   if (intent === 'date_time') {
-    const serverNow = await getEnaServerTime()
+    const serverNow = await getTrustedServerTime()
     const effectiveNow = serverNow ?? now
     const source = serverNow ? 'đồng hồ máy chủ Cloudflare, không phụ thuộc giờ cài trên điện thoại' : 'đồng hồ của thiết bị vì hiện chưa kết nối được máy chủ thời gian'
     return 'Dạ, thời gian hiện tại theo múi giờ Việt Nam là **' + currentVietnamDateTime(effectiveNow) + '**. Em lấy thời gian từ ' + source + '.'
