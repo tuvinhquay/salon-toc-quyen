@@ -54,7 +54,7 @@ export function detectAssistantIntent(question: string): AssistantIntent {
   if (/(nhan vien|nhan su|tho nao|ai lam|nang suat|hieu suat|xuat sac|lam viec tot|gioi nhat|cham chi|nhieu ca)/.test(q)) return 'staff'
   if (/(khach hang|khach nao|khach quen|khach than thiet|top khach|so khach|khach mua|mua nhieu|chi tieu|mua nhieu san pham|tong tien khach)/.test(q)) return 'customers'
   if (/(dich vu|kieu toc|mon nao pho bien|lam nhieu nhat)/.test(q)) return 'services'
-  if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
+  if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|nguyen lieu|tieu hao|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
   if (/(lich hen|cuoc hen|hen hom|lich hom|bao nhieu lich|lich lam viec)/.test(q)) return 'appointments'
   if (/(doanh thu|doanh so|tien thu|thuc thu|thu rong|thu duoc|hoan tien|chi phi|loi nhuan|tai chinh|kiem duoc|kiem bao nhieu|lam duoc bao nhieu tien|tien hom nay|hom nay thu duoc|tinh hinh lam an|tinh hinh kinh doanh|tien tiem)/.test(q)) return 'finance'
   if (/(tong quan|tinh hinh|bao cao|phan tich|hoat dong tiem|ket qua kinh doanh)/.test(q)) return 'overview'
@@ -360,7 +360,8 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
     'Employee shift ranking is based only on completed shift hours, not attributed service revenue.',
     'Period=' + data.period + '; intent=' + intent + '.',
   ].join('\n')
-  const materialAnswer = intent === 'inventory' ? materialUsageLookup(snapshot, question, range) : null\n  const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
+  const materialAnswer = intent === 'inventory' ? materialUsageLookup(snapshot, question, range) : null
+  const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
   return { answer: materialAnswer ?? (productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n')), safeContext, intent, period }
 }
 
