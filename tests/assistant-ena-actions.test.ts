@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from '../src/app/assistant-ena-actions'
+import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from '../src/app/assistant-ena-actions'
 
 describe('ENA customer command parsing', () => {
   it('extracts only explicitly supplied customer fields', () => {
@@ -20,6 +20,27 @@ describe('ENA customer command parsing', () => {
   it('rejects incomplete or malformed updates', () => {
     expect(parseCustomerPhoneUpdate('Sửa khách hàng Nguyễn Văn A')).toBeNull()
     expect(parseCustomerPhoneUpdate('Sửa khách hàng Nguyễn Văn A, đổi số điện thoại thành 123')).toBeNull()
+  })
+})
+
+describe('ENA material consumption command parsing', () => {
+  const product = {
+    id: 'product-1', salonId: 'salon-1', name: 'Dầu gội phục hồi', sku: null,
+    category: 'Chăm sóc tóc', unit: 'chai', salePriceVnd: 0, trackingMode: 'lot' as const,
+    minimumStock: 2, active: true, customFields: {}, createdAt: '', updatedAt: '',
+    revision: 1, createdBy: 'owner', updatedBy: 'owner', deviceId: 'device',
+  }
+  it('parses a requested material stock-out with exact product, quantity and service', () => {
+    expect(parseMaterialConsumptionCommand('Ghi nhận sử dụng 2 chai Dầu gội phục hồi cho dịch vụ gội đầu', [product])).toEqual({
+      product, quantity: 2, serviceName: 'gội đầu',
+    })
+  })
+  it('does not mistake a read-only material usage question for a stock-out', () => {
+    expect(parseMaterialConsumptionCommand('Vật tư đã sử dụng tháng này gồm những gì?', [product])).toBeNull()
+  })
+  it('requires a service name and an exact single product match', () => {
+    expect(parseMaterialConsumptionCommand('Ghi nhận xuất kho 2 chai Dầu gội phục hồi', [product])).toBeNull()
+    expect(parseMaterialConsumptionCommand('Ghi nhận xuất kho 2 chai dầu gội', [product])).toBeNull()
   })
 })
 
