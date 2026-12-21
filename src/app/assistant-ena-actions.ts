@@ -52,6 +52,8 @@ export function parseMaterialConsumptionCommand(prompt: string, products: Produc
   if (serviceName.length < 2) return null
   const matches = products.filter(product => product.active && normalized.includes(normalizeVietnamese(product.name)))
   if (matches.length !== 1) return null
+  const requestedUnit = quantityMatch?.[2]
+  if (requestedUnit && normalizeVietnamese(requestedUnit) !== normalizeVietnamese(matches[0].unit)) return null
   return { product: matches[0], quantity, serviceName }
 }
 
