@@ -14,7 +14,8 @@ export function detectAssistantRuntimeIntent(question: string): AssistantRuntime
 }
 
 async function getTrustedServerTime(): Promise<Date | null> {
-  const workerUrl = (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\\/$/, '')
+  const rawWorkerUrl = String(import.meta.env.VITE_ENA_WORKER_URL || '').trim()
+  const workerUrl = rawWorkerUrl.endsWith('/') ? rawWorkerUrl.slice(0, -1) : rawWorkerUrl
   if (!workerUrl) return null
   try {
     const response = await fetch(workerUrl + '/api/time', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
