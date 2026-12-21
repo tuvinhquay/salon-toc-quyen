@@ -11,14 +11,14 @@ import { classifyAssistantRoute, sanitizeQuestionForGemini } from './assistant-r
 import { clearAssistantMemory, describeAssistantMemory, learnAssistantHabit, readAssistantMemory } from './assistant-memory'
 import { answerAssistantAbout, answerFromMemories, applyLearnedVocabulary, findMatchingAssistantShortcut, isAssistantGreeting, isMemoryRecallQuestion, parseMemoryInstruction, selectRelevantMemories } from './assistant-brain'
 import { archiveOwnerMemory, listOwnerMemories, saveOwnerMemory } from './assistant-brain-store'
-import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, recordAssistantSensitiveReadConsent, saveCustomer, saveProduct } from '../db/repositories'
+import { archiveCustomers, createProductWithOpeningStock, listCustomers, listInventoryLots, listProducts, recordAssistantSensitiveReadConsent, recordMaterialConsumption, saveCustomer, saveProduct } from '../db/repositories'
 import { askGeminiAdviser, askGeminiConversation, getEnaServerTime, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
 import { answerFromGuide, isGuideQuestion } from './guide-content'
 import { verifyEnaOwnerMembership } from './assistant-ena-policy'
 import { answerAssistantRuntimeQuestion } from './assistant-runtime'
 import { buildOwnerAssistantContext } from './assistant-context'
-import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from './assistant-ena-actions'
+import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
 
 type Message = { id: string; role: 'assistant' | 'user'; content: string; source?: 'local' | 'gemini'; createdAt?: string }
@@ -28,6 +28,7 @@ type PendingProductAction =
   | { kind: 'update'; phase: 'confirm'; product: Product; salePriceVnd: number }
   | { kind: 'archive'; phase: 'confirm'; product: Product }
 type PendingCustomerSave = { kind: 'create' | 'update'; input: CustomerInput; customerId?: string }
+type PendingMaterialConsumption = { product: Product; quantity: number; serviceName: string }
 
 const parseMoneyVnd = (raw: string, multiplier = 1) => {
   const digits = raw.replace(/[.,\s]/g, '')
@@ -82,6 +83,7 @@ export function AssistantPage() {
   const [pendingCustomerArchive, setPendingCustomerArchive] = useState<Customer[] | null>(null)
   const [pendingCustomerSave, setPendingCustomerSave] = useState<PendingCustomerSave | null>(null)
   const [pendingProductAction, setPendingProductAction] = useState<PendingProductAction | null>(null)
+  const [pendingMaterialConsumption, setPendingMaterialConsumption] = useState<PendingMaterialConsumption | null>(null)
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('Em đang xử lý yêu cầu…')
   const [error, setError] = useState<string | null>(null)
@@ -292,6 +294,22 @@ export function AssistantPage() {
       }
 
 
+      if (pendingMaterialConsumption) {
+        if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
+          setPendingMaterialConsumption(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã hủy ghi nhận vật tư. Số lượng trong kho không thay đổi.', source: 'local' }])
+          return
+        }
+        if (/^(xac nhan|xac nhan xuat vat tu|dong y|luu)$/.test(normalizedPrompt.trim())) {
+          const saved = await recordMaterialConsumption(actor, pendingMaterialConsumption.product.id, pendingMaterialConsumption.quantity, pendingMaterialConsumption.serviceName)
+          setPendingMaterialConsumption(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã ghi nhận xuất kho vật tư thành công.\\n' + saved.product.name + ': ' + saved.quantity + ' ' + saved.product.unit + ' dùng cho ' + pendingMaterialConsumption.serviceName + '.\\nTồn còn lại: ' + saved.remainingStock + ' ' + saved.product.unit + '. Lịch sử xuất kho và nhật ký thao tác đã được lưu trên thiết bị này.', source: 'local' }])
+          return
+        }
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ anh xác nhận xuất kho vật tư. Gõ “XÁC NHẬN XUẤT VẬT TƯ” để ghi sổ hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
       if (pendingProductAction) {
         if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
           setPendingProductAction(null)
@@ -342,6 +360,27 @@ export function AssistantPage() {
           return
         }
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ xác nhận thao tác sản phẩm. Gõ “XÁC NHẬN” để thực hiện hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const materialWriteIntent = /(ghi nhan|xuat kho|tru kho)/.test(normalizedPrompt)
+        || (/(da dung|su dung|tieu hao)/.test(normalizedPrompt) && /\\d/.test(prompt))
+      if (materialWriteIntent && /(vat tu|nguyen lieu|dau goi|thuoc nhuom)/.test(normalizedPrompt)) {
+        const products = await listProducts(actor)
+        const parsed = parseMaterialConsumptionCommand(prompt, products)
+        if (!parsed) {
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em hiểu anh muốn ghi nhận vật tư đã dùng. Để tránh trừ nhầm kho, anh gửi theo mẫu: “Ghi nhận sử dụng 2 chai Dầu gội phục hồi cho dịch vụ gội đầu”. Tên vật tư phải khớp với tên đang có trong kho và cần nêu dịch vụ sử dụng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
+          return
+        }
+        const lots = await listInventoryLots(actor, parsed.product.id)
+        const nowMs = Date.now()
+        const available = lots.filter(lot => lot.status === 'active' && lot.quantityRemaining > 0 && (!lot.expiresAt || Date.parse(lot.expiresAt) >= nowMs)).reduce((total, lot) => total + lot.quantityRemaining, 0)
+        if (available < parsed.quantity) {
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Kho hiện chỉ còn ' + available + ' ' + parsed.product.unit + ' ' + parsed.product.name + ', không đủ để ghi nhận dùng ' + parsed.quantity + ' ' + parsed.product.unit + '. Em chưa trừ kho.', source: 'local' }])
+          return
+        }
+        setPendingMaterialConsumption({ product: parsed.product, quantity: parsed.quantity, serviceName: parsed.serviceName })
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Anh kiểm tra bản ghi xuất kho vật tư trước khi lưu nhé:\\nVật tư: ' + parsed.product.name + '\\nSố lượng dùng: ' + parsed.quantity + ' ' + parsed.product.unit + '\\nDùng cho dịch vụ: ' + parsed.serviceName + '\\nTồn hiện tại: ' + available + ' ' + parsed.product.unit + '\\nTồn dự kiến sau khi ghi: ' + (available - parsed.quantity) + ' ' + parsed.product.unit + '\\n\\nĐây là lần xuất kho riêng, không gắn với hóa đơn. Nếu vật tư đã được trừ tự động khi lập hóa đơn dịch vụ thì không ghi thêm lần nữa để tránh trừ trùng.\\n\\nGõ “XÁC NHẬN XUẤT VẬT TƯ” để lưu hoặc “HỦY” để dừng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
         return
       }
 
