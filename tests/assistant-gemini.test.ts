@@ -44,7 +44,7 @@ describe('ENA Gemini Cloudflare Worker gateway', () => {
     await askGeminiConversation('Trong kho còn gì?', 'owner', '', 'SẢN PHẨM: Dầu gội còn 12 chai')
     const requestBody = JSON.parse(fetchMock.mock.calls[0][1].body)
     expect(requestBody.prompt).toContain('SẢN PHẨM: Dầu gội còn 12 chai')
-    expect(requestBody.prompt).toContain('THỜI GIAN MÁY CHỦ HIỆN TẠI')
+    expect(requestBody.prompt).toContain('THỜI GIAN THAM KHẢO TỪ ĐỒNG HỒ THIẾT BỊ')
     expect(requestBody.prompt).toContain('không nói ENA không có quyền đọc dữ liệu')
   })
 
