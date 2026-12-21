@@ -10,7 +10,7 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
 
   const [
     customers, employees, services, appointments, products, lots,
-    invoices, payments, refunds, expenses,
+    invoices, payments, refunds, expenses, stockMovements,
   ] = await Promise.all([
     salonDb.customers.where('salonId').equals(salonId).toArray(),
     salonDb.employees.where('salonId').equals(salonId).toArray(),
@@ -22,6 +22,7 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
     salonDb.payments.where('salonId').equals(salonId).toArray(),
     salonDb.refunds.where('salonId').equals(salonId).toArray(),
     salonDb.expenses.where('salonId').equals(salonId).toArray(),
+    salonDb.stockMovements.where('salonId').equals(salonId).toArray(),
   ])
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -76,6 +77,17 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
         materialUsage.set(key, previous)
       }
     }
+  }
+
+  for (const movement of stockMovements.filter(item => item.movementType === 'service_consumption' && !item.sourceId && inRange(item.occurredAt, monthStart, new Date(now.getFullYear(), now.getMonth() + 1, 1)))) {
+    const product = products.find(item => item.id === movement.productId)
+    const key = movement.productId
+    const name = product?.name ?? 'Vật tư không còn trong danh mục'
+    const previous = materialUsage.get(key) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Set<string>() }
+    previous.quantity += movement.quantity
+    const service = movement.notes.replace(/^ENA ghi nhận vật tư tiêu hao cho dịch vụ /, '').replace(/ \\(xuất kho độc lập.*$/, '') || 'Xuất kho vật tư riêng'
+    previous.services.add(service)
+    materialUsage.set(key, previous)
   }
 
   const sum = <T,>(items: T[], getValue: (item: T) => number) =>
