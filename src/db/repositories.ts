@@ -48,6 +48,37 @@ export async function receivePurchaseOrder(a:ActorContext,input:ReceivePurchaseO
 export async function listInventoryLots(a:ActorContext,productId?:string){assertActor(a);return salonDb.inventoryLots.where('salonId').equals(a.salonId).filter(l=>!productId||l.productId===productId).sortBy('expiresAt')}
 export async function listStockMovements(a:ActorContext,productId?:string){assertActor(a);return salonDb.stockMovements.where('salonId').equals(a.salonId).filter(m=>!productId||m.productId===productId).sortBy('occurredAt')}
 
+/** Owner-confirmed standalone material usage; consumes FEFO lots and writes an auditable stock movement. */
+export async function recordMaterialConsumption(a:ActorContext,productId:string,quantity:number,serviceName:string){
+ assertActor(a)
+ if(!productId.trim()||!Number.isFinite(quantity)||quantity<=0||quantity>1_000_000)throw Error('Số lượng vật tư không hợp lệ.')
+ const safeServiceName=serviceName.trim().slice(0,120)
+ if(safeServiceName.length<2)throw Error('Cần nêu dịch vụ hoặc công việc sử dụng vật tư.')
+ const product=await salonDb.products.get(productId)
+ if(!product||product.salonId!==a.salonId||!product.active)throw Error('Không tìm thấy vật tư đang kinh doanh trong salon hiện tại.')
+ const t=now()
+ let remainingStock=0
+ await salonDb.transaction('rw',salonDb.inventoryLots,salonDb.stockMovements,salonDb.auditEvents,async()=>{
+  const lots=await salonDb.inventoryLots.where('salonId').equals(a.salonId).filter(lot=>lot.productId===productId&&lot.status==='active'&&lot.quantityRemaining>0&&(!lot.expiresAt||Date.parse(lot.expiresAt)>=Date.parse(t))).toArray()
+  lots.sort((left,right)=>{if(!left.expiresAt)return 1;if(!right.expiresAt)return -1;return Date.parse(left.expiresAt)-Date.parse(right.expiresAt)})
+  const available=lots.reduce((total,lot)=>total+lot.quantityRemaining,0)
+  if(available+1e-9<quantity)throw Error('Tồn kho '+product.name+' không đủ. Hiện còn '+available+' '+product.unit+', không thể ghi nhận dùng '+quantity+' '+product.unit+'.')
+  let leftToConsume=quantity
+  for(const lot of lots){
+   if(leftToConsume<=1e-9)break
+   const used=Math.min(leftToConsume,lot.quantityRemaining)
+   const left=Math.max(0,lot.quantityRemaining-used)
+   await salonDb.inventoryLots.put({...lot,quantityRemaining:left,status:left===0?'depleted':'active',updatedAt:t,revision:lot.revision+1,updatedBy:a.actorId,deviceId:a.deviceId})
+   const movement:StockMovement={id:id(),salonId:a.salonId,productId,lotId:lot.id,movementType:'service_consumption',direction:'out',quantity:used,unitCostVnd:lot.unitCostVnd,occurredAt:t,sourceId:null,notes:'ENA ghi nhận vật tư tiêu hao cho dịch vụ '+safeServiceName+' (xuất kho độc lập, không gắn hóa đơn)',createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.stockMovements.add(movement)
+   await salonDb.auditEvents.add(audit(a,'stock_movement',movement.id,'event_recorded','Xuất '+used+' '+product.unit+' '+product.name+' cho '+safeServiceName))
+   leftToConsume-=used
+  }
+  remainingStock=available-quantity
+ })
+ return {product,quantity,remainingStock}
+}
+
 export async function listTaxPolicies(a:ActorContext){assertActor(a);return salonDb.taxPolicies.where('salonId').equals(a.salonId).sortBy('effectiveFrom')}
 export async function saveTaxPolicy(a:ActorContext,input:TaxPolicyInput,key?:string){assertActor(a);const d=taxPolicyInputSchema.parse(input),old=key?await salonDb.taxPolicies.get(key):undefined;if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy chính sách thuế.');const t=now(),v:TaxPolicy={id:old?.id??id(),salonId:a.salonId,...d,effectiveTo:d.effectiveTo??null,createdAt:old?.createdAt??t,updatedAt:t,revision:(old?.revision??0)+1,createdBy:old?.createdBy??a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.taxPolicies,salonDb.auditEvents,async()=>{await salonDb.taxPolicies.put(v);await salonDb.auditEvents.add(audit(a,'tax_policy',v.id,old?'updated':'created','Lưu chính sách thuế'))});return v}
 export async function listInvoices(a:ActorContext){assertActor(a);return salonDb.invoices.where('salonId').equals(a.salonId).sortBy('issuedAt')}
