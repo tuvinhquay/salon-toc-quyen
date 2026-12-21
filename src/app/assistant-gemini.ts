@@ -59,7 +59,7 @@ export async function getEnaServerTime(): Promise<Date | null> {
       method: 'GET',
       cache: 'no-store',
       headers: { Accept: 'application/json' },
-    }), 5_000)
+    }), 2_500)
     if (!response.ok) return null
     const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
     const timestamp = typeof payload.epochMs === 'number'
