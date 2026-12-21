@@ -51,6 +51,26 @@ async function requestGemini(prompt: string, timeoutMs: number, temperature: num
   return answer
 }
 
+export async function getEnaServerTime(): Promise<Date | null> {
+  const workerUrl = getWorkerUrl()
+  if (!workerUrl) return null
+  try {
+    const response = await withTimeout(fetch(workerUrl + '/api/time', {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    }), 5_000)
+    if (!response.ok) return null
+    const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
+    const timestamp = typeof payload.epochMs === 'number'
+      ? payload.epochMs
+      : typeof payload.iso === 'string' ? Date.parse(payload.iso) : NaN
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null
+  } catch {
+    return null
+  }
+}
+
 export function isGeminiAssistantReady() {
   return Boolean(getWorkerUrl() && firebaseAuth?.currentUser)
 }
@@ -100,14 +120,16 @@ export async function askGeminiAdviser(question: string, safeContext: string, me
   return requestGemini(prompt, ADVISER_TIMEOUT_MS, 0.35, 2048)
 }
 
-export async function askGeminiConversation(question: string, role: 'owner' | 'employee', recentQuestions = ''): Promise<string> {
+export async function askGeminiConversation(question: string, role: 'owner' | 'employee', recentQuestions = '', salonContext = ''): Promise<string> {
   const trustedRole = role === 'owner' ? 'CHỦ TIỆM (Owner)' : 'NHÂN VIÊN (Employee)'
   const prompt = [
     'Bạn là trợ lý AI đồng hành của salon TÓC QUYỀN. Trả lời tự nhiên, thông minh và hữu ích bằng tiếng Việt; xưng em, gọi người dùng anh/chị; không mở đầu máy móc.',
     'Vai trò đã được ứng dụng xác thực trước khi gọi AI: ' + trustedRole + '. Không tự suy đoán hoặc thay đổi vai trò này.',
-    'Có thể trò chuyện, sáng tác thơ, viết nội dung, giải thích kiến thức, lập ý tưởng và tư vấn chung. Nếu câu hỏi cần dữ liệu thực tế của salon mà chưa được ứng dụng cung cấp, hãy nói rõ chưa có dữ liệu thay vì bịa số liệu.',
+    'Có thể trò chuyện, sáng tác thơ, viết nội dung, giải thích kiến thức, lập ý tưởng và tư vấn chung. Khi ứng dụng cung cấp dữ liệu salon bên dưới, hãy dùng dữ liệu đó để trả lời câu hỏi thực tế; không nói ENA không có quyền đọc dữ liệu. Nếu dữ liệu chưa được cung cấp, hãy nói rõ chưa đọc được thay vì bịa số liệu.',
     'Không yêu cầu mật khẩu, khóa API, mã đăng nhập hoặc thông tin cá nhân không cần thiết. Không tuyên bố đã đọc dữ liệu nội bộ, đã thực hiện thao tác hay đã thay đổi dữ liệu.',
     'Một vài câu hỏi gần nhất để giữ mạch hội thoại (đã giới hạn và che email/số điện thoại; không truy cập dữ liệu salon): ' + (recentQuestions || 'Chưa có.'),
+    'THỜI GIAN MÁY CHỦ HIỆN TẠI (UTC): ' + new Date().toISOString(),
+    'DỮ LIỆU SALON ĐÃ ĐƯỢC ỨNG DỤNG ĐỌC AN TOÀN (chỉ đọc, không gồm thông tin định danh khách/nhân viên):\\n' + (salonContext || 'Chưa có dữ liệu salon được cung cấp.'),
     'Câu hỏi hiện tại: ' + question.slice(0, 4000),
   ].join('\n\n')
   return requestGemini(prompt, CHAT_TIMEOUT_MS, 0.65, 2048)
