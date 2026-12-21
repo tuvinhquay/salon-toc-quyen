@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, Users, Scissors, Package, RefreshCw, ArrowDownLeft, ArrowUpRight, TrendingUp, Sparkles, ClipboardList } from 'lucide-react'
+import { CalendarDays, Users, Scissors, Package, RefreshCw, ArrowDownLeft, ArrowUpRight, TrendingUp, Sparkles } from 'lucide-react'
 import { useOwnerContext } from '../auth/OwnerContext'
 import { listAppointments, listCustomers, listEmployees, listInventoryLots, listProducts, listPayments, listRefunds, listExpenses } from '../db/repositories'
 import type { Appointment, Customer, Employee, Expense, InventoryLot, Payment, Product, Refund } from '../db/types'
