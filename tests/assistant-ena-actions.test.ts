@@ -41,6 +41,7 @@ describe('ENA material consumption command parsing', () => {
   it('requires a service name and an exact single product match', () => {
     expect(parseMaterialConsumptionCommand('Ghi nhận xuất kho 2 chai Dầu gội phục hồi', [product])).toBeNull()
     expect(parseMaterialConsumptionCommand('Ghi nhận xuất kho 2 chai dầu gội', [product])).toBeNull()
+    expect(parseMaterialConsumptionCommand('Ghi nhận sử dụng 2 kg Dầu gội phục hồi cho dịch vụ gội đầu', [product])).toBeNull()
   })
 })
 
