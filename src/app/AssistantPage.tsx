@@ -12,11 +12,12 @@ import { clearAssistantMemory, describeAssistantMemory, learnAssistantHabit, rea
 import { answerAssistantAbout, answerFromMemories, applyLearnedVocabulary, findMatchingAssistantShortcut, isAssistantGreeting, isMemoryRecallQuestion, parseMemoryInstruction, selectRelevantMemories } from './assistant-brain'
 import { archiveOwnerMemory, listOwnerMemories, saveOwnerMemory } from './assistant-brain-store'
 import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, recordAssistantSensitiveReadConsent, saveCustomer, saveProduct } from '../db/repositories'
-import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
+import { askGeminiAdviser, askGeminiConversation, getEnaServerTime, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
 import { answerFromGuide, isGuideQuestion } from './guide-content'
 import { verifyEnaOwnerMembership } from './assistant-ena-policy'
 import { answerAssistantRuntimeQuestion } from './assistant-runtime'
+import { buildOwnerAssistantContext } from './assistant-context'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
 
@@ -174,12 +175,12 @@ export function AssistantPage() {
       return
     }
     const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem)/.test(normalizedAccessPrompt)
-    if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu tài chính, nhân sự hoặc hồ sơ khách hàng của salon. Bạn có cho phép ENA sử dụng dữ liệu nội bộ để trả lời câu hỏi này không?')) {
+    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang)/.test(normalizedAccessPrompt)
+    if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
     }
-    if (requestsSensitiveRead) await recordAssistantSensitiveReadConsent(actor, 'financial / staff / customer sensitive read')
+    if (requestsSensitiveRead) await recordAssistantSensitiveReadConsent(actor, 'owner-approved salon data read')
     setQuestion('')
     setError(null)
     setAdviserNotice(null)
@@ -449,7 +450,9 @@ export function AssistantPage() {
           const memoryContext = remembered.length ? '\n\nKý ức nội bộ liên quan (đã lọc; không gồm ký ức khách hàng):\n' + remembered.map(item => '• ' + item.summary).join('\n').slice(0, 900) : ''
           const guideContext = answerFromGuide(prompt)
           const geminiQuestion = guideContext ? prompt + '\\n\\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\\n' + guideContext.slice(0, 2200) : prompt
-          const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400))
+          const liveNow = await getEnaServerTime() ?? new Date()
+          const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
+          const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400), ownerDataContext)
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: answer, source: 'gemini' }])
         } catch (cause) {
           const detail = getGeminiErrorDetails(cause)
@@ -464,7 +467,8 @@ export function AssistantPage() {
 
       const trainedShortcut = findMatchingAssistantShortcut(longTermMemories, prompt)
       const learnedPrompt = applyLearnedVocabulary(longTermMemories, prompt)
-      const local = await answerOwnerQuestion(actor.salonId, trainedShortcut?.content ?? learnedPrompt)
+      const liveNow = await getEnaServerTime() ?? new Date()
+      const local = await answerOwnerQuestion(actor.salonId, trainedShortcut?.content ?? learnedPrompt, liveNow)
       const nextMemory = learnAssistantHabit(actor.salonId, actor.actorId, local.intent, local.period)
       setMemory(nextMemory)
       const relevant = selectRelevantMemories(longTermMemories, prompt)
@@ -480,7 +484,8 @@ export function AssistantPage() {
             const safeQuestion = await redactQuestionForGemini(actor.salonId, prompt)
             const relevantEpisodes = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
             const episodeContext = relevantEpisodes.length ? '\n\nKý ức ENA liên quan đã lọc (không gồm ký ức khách hàng):\n' + relevantEpisodes.map(item => '• ' + item.summary).join('\n').slice(0, 800) : ''
-            answer = await askGeminiAdviser(safeQuestion, local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer, describeAssistantMemory(nextMemory) + episodeContext)
+            const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
+            answer = await askGeminiAdviser(safeQuestion, local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer + '\n\nDữ liệu kho và vật tư đã đọc từ hệ thống:\n' + ownerDataContext, describeAssistantMemory(nextMemory) + episodeContext)
             source = 'gemini'
           } catch (cause) {
             const detail = getGeminiErrorDetails(cause)
