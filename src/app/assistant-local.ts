@@ -127,6 +127,29 @@ function buildSafeContext(snapshot: Snapshot, range: DateRange, intent: Assistan
     period: range.label, intent,
   }
 }
+function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRange): string | null {
+  const q = normalizeAssistantText(question)
+  if (!/(vat tu|tieu hao|nguyen lieu)/.test(q) || !/(su dung|da dung|tieu hao|dung bao nhieu|dung nhieu|bao nhieu)/.test(q)) return null
+  const usage = new Map<string, { name: string; quantity: number; unit: string; services: Map<string, number> }>()
+  for (const invoice of snapshot.invoices.filter(row => row.status !== 'void' && within(row.issuedAt, range))) {
+    for (const line of invoice.lines) {
+      if (line.lineType !== 'service') continue
+      for (const item of line.consumptions ?? []) {
+        const product = snapshot.products.find(row => row.id === item.productId)
+        const name = item.productNameSnapshot || product?.name || 'Vật tư không còn trong danh mục'
+        const current = usage.get(item.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
+        current.quantity += item.quantity
+        current.services.set(line.description, (current.services.get(line.description) ?? 0) + item.quantity)
+        usage.set(item.productId, current)
+      }
+    }
+  }
+  if (!usage.size) return 'Trong ' + range.label + ' chưa có hóa đơn dịch vụ nào ghi nhận lượng vật tư tiêu hao. Khi lập đơn dịch vụ, mục “Vật tư tiêu hao thực tế” sẽ trừ kho và lưu lịch sử để em thống kê chính xác.'
+  return '**Vật tư đã sử dụng trong ' + range.label + '**\\n' + [...usage.values()].sort((a, b) => b.quantity - a.quantity).map(item =>
+    '• ' + item.name + ': ' + item.quantity + (item.unit ? ' ' + item.unit : '') + ' — ' + [...item.services.entries()].map(([service, quantity]) => service + ' (' + quantity + ')').join(', ')
+  ).join('\\n')
+}
+
 function productLookup(snapshot: Snapshot, question: string): string | null {
   const q = normalizeAssistantText(question)
   const terms = q.split(' ').filter(token => token.length > 2 && !['tim','tra','cuu','san','pham','gi','nao','co','cho','toi','minh','ban','loai'].includes(token))
@@ -337,7 +360,7 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
     'Employee shift ranking is based only on completed shift hours, not attributed service revenue.',
     'Period=' + data.period + '; intent=' + intent + '.',
   ].join('\n')
-  const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
+  const materialAnswer = intent === 'inventory' ? materialUsageLookup(snapshot, question, range) : null\n  const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
   return { answer: productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n'), safeContext, intent, period }
 }
 
