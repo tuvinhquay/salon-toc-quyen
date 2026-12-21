@@ -177,7 +177,7 @@ export function AssistantPage() {
       return
     }
     const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang)/.test(normalizedAccessPrompt)
+    const requestsSensitiveRead = /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
     if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
@@ -490,7 +490,7 @@ export function AssistantPage() {
           const guideContext = answerFromGuide(prompt)
           const geminiQuestion = guideContext ? prompt + '\n\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\n' + guideContext.slice(0, 2200) : prompt
           const liveNow = await getEnaServerTime() ?? new Date()
-          const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
+          const ownerDataContext = requestsSensitiveRead ? await buildOwnerAssistantContext(actor.salonId, liveNow) : ''
           const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400), ownerDataContext)
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: answer, source: 'gemini' }])
         } catch (cause) {
@@ -524,7 +524,7 @@ export function AssistantPage() {
             const relevantEpisodes = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
             const episodeContext = relevantEpisodes.length ? '\n\nKý ức ENA liên quan đã lọc (không gồm ký ức khách hàng):\n' + relevantEpisodes.map(item => '• ' + item.summary).join('\n').slice(0, 800) : ''
             const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
-            answer = await askGeminiAdviser(safeQuestion, local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer + '\n\nDữ liệu kho và vật tư đã đọc từ hệ thống:\n' + ownerDataContext, describeAssistantMemory(nextMemory) + episodeContext)
+            answer = await askGeminiAdviser(safeQuestion, requestsSensitiveRead ? local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer + '\n\nDữ liệu kho và vật tư đã đọc từ hệ thống:\n' + ownerDataContext : 'Chủ tiệm chưa cấp quyền đọc dữ liệu nội bộ cho yêu cầu này; chỉ đưa ra tư vấn chung, không suy luận số liệu salon.', describeAssistantMemory(nextMemory) + episodeContext)
             source = 'gemini'
           } catch (cause) {
             const detail = getGeminiErrorDetails(cause)
