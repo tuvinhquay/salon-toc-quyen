@@ -84,7 +84,10 @@ export async function answerAssistantRuntimeQuestion(salonId: string, question: 
   const intent = detectAssistantRuntimeIntent(question)
   if (!intent) return null
   if (intent === 'date_time') {
-    return 'Dạ, thời gian hiện tại theo múi giờ Việt Nam là **' + currentVietnamDateTime(now) + '**. Em lấy giờ từ đồng hồ hệ thống của trình duyệt/thiết bị rồi định dạng theo múi giờ Việt Nam. Nếu đồng hồ máy đặt sai, giờ này cũng có thể sai; em không có nguồn giờ mạng độc lập hay quyền đọc thông tin riêng khác của hệ điều hành.'
+    const serverNow = await getEnaServerTime()
+    const effectiveNow = serverNow ?? now
+    const source = serverNow ? 'đồng hồ máy chủ Cloudflare, không phụ thuộc giờ cài trên điện thoại' : 'đồng hồ của thiết bị vì hiện chưa kết nối được máy chủ thời gian'
+    return 'Dạ, thời gian hiện tại theo múi giờ Việt Nam là **' + currentVietnamDateTime(effectiveNow) + '**. Em lấy thời gian từ ' + source + '.'
   }
   if (intent === 'device_access') {
     return 'ENA chỉ được mở trong phiên ứng dụng đã đăng nhập và được AuthGate xác minh membership Owner đang hoạt động, đúng salon. Firebase Rules mặc định từ chối các đường dẫn chưa được cho phép. Tài khoản không có membership hợp lệ sẽ bị chặn. Tuy nhiên, phê duyệt/thu hồi từng thiết bị bằng danh sách thiết bị đáng tin cậy chưa được thực thi đầy đủ ở phía máy chủ; đăng nhập bằng cùng tài khoản Owner trên thiết bị mới hiện chưa đồng nghĩa thiết bị đó đã được duyệt riêng. Em không thể tuyên bố thiết bị lạ đã bị chặn hoàn toàn cho đến khi cơ chế đó được triển khai và kiểm thử.'
