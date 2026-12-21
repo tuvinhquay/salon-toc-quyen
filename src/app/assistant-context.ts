@@ -23,7 +23,6 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
     salonDb.expenses.where('salonId').equals(salonId).toArray(),
   ])
 
-  const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
