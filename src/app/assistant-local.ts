@@ -1,5 +1,5 @@
 import { salonDb } from '../db/database'
-import type { Appointment, Customer, Employee, Invoice, Payment, Refund, Expense, Product, InventoryLot, Service, WorkShift } from '../db/types'
+import type { Appointment, Customer, Employee, Invoice, Payment, Refund, Expense, Product, InventoryLot, Service, WorkShift, StockMovement } from '../db/types'
 import { buildOwnerFinanceAnswer } from './assistant-language'
 import { answerFromGuide, isGuideQuestion } from './guide-content'
 
@@ -9,7 +9,7 @@ type DateRange = { start: Date; end: Date; label: string }
 type Snapshot = {
   invoices: Invoice[]; payments: Payment[]; refunds: Refund[]; expenses: Expense[]
   appointments: Appointment[]; customers: Customer[]; employees: Employee[]
-  services: Service[]; products: Product[]; lots: InventoryLot[]; workShifts: WorkShift[]
+  services: Service[]; products: Product[]; lots: InventoryLot[]; stockMovements: StockMovement[]; workShifts: WorkShift[]
 }
 export type LocalAssistantResult = { answer: string; safeContext: string; intent: AssistantIntent; period: AssistantPeriod }
 
@@ -62,7 +62,7 @@ export function detectAssistantIntent(question: string): AssistantIntent {
 }
 async function readSnapshot(salonId: string): Promise<Snapshot> {
   if (!salonId.trim()) throw new Error('Không xác định được không gian salon hiện tại.')
-  const [invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, workShifts] = await Promise.all([
+  const [invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, stockMovements, workShifts] = await Promise.all([
     salonDb.invoices.where('salonId').equals(salonId).toArray(),
     salonDb.payments.where('salonId').equals(salonId).toArray(),
     salonDb.refunds.where('salonId').equals(salonId).toArray(),
@@ -73,9 +73,10 @@ async function readSnapshot(salonId: string): Promise<Snapshot> {
     salonDb.services.where('salonId').equals(salonId).toArray(),
     salonDb.products.where('salonId').equals(salonId).toArray(),
     salonDb.inventoryLots.where('salonId').equals(salonId).toArray(),
+    salonDb.stockMovements.where('salonId').equals(salonId).toArray(),
     salonDb.workShifts.where('salonId').equals(salonId).toArray(),
   ])
-  return { invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, workShifts }
+  return { invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, stockMovements, workShifts }
 }
 function buildSafeContext(snapshot: Snapshot, range: DateRange, intent: AssistantIntent) {
   const invoices = snapshot.invoices.filter(row => row.status !== 'void' && within(row.issuedAt, range))
@@ -144,7 +145,16 @@ function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRa
       }
     }
   }
-  if (!usage.size) return 'Trong ' + range.label + ' chưa có hóa đơn dịch vụ nào ghi nhận lượng vật tư tiêu hao. Khi lập đơn dịch vụ, mục “Vật tư tiêu hao thực tế” sẽ trừ kho và lưu lịch sử để em thống kê chính xác.'
+  for (const movement of snapshot.stockMovements.filter(row => row.movementType === 'service_consumption' && !row.sourceId && within(row.occurredAt, range))) {
+    const product = snapshot.products.find(row => row.id === movement.productId)
+    const name = product?.name ?? 'Vật tư không còn trong danh mục'
+    const current = usage.get(movement.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
+    current.quantity += movement.quantity
+    const service = movement.notes.replace(/^ENA ghi nhận vật tư tiêu hao cho dịch vụ /, '').replace(/ \\(xuất kho độc lập.*$/, '') || 'Xuất kho vật tư riêng'
+    current.services.set(service, (current.services.get(service) ?? 0) + movement.quantity)
+    usage.set(movement.productId, current)
+  }
+  if (!usage.size) return 'Trong ' + range.label + ' chưa có hóa đơn dịch vụ hoặc phiếu xuất riêng nào ghi nhận lượng vật tư tiêu hao. Khi lập đơn dịch vụ, mục “Vật tư tiêu hao thực tế” sẽ trừ kho và lưu lịch sử để em thống kê chính xác.'
   return '**Vật tư đã sử dụng trong ' + range.label + '**\n' + [...usage.values()].sort((a, b) => b.quantity - a.quantity).map(item =>
     '• ' + item.name + ': ' + item.quantity + (item.unit ? ' ' + item.unit : '') + ' — ' + [...item.services.entries()].map(([service, quantity]) => service + ' (' + quantity + ')').join(', ')
   ).join('\n')
