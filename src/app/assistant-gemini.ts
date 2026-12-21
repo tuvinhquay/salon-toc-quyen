@@ -128,7 +128,8 @@ export async function askGeminiConversation(question: string, role: 'owner' | 'e
     'Có thể trò chuyện, sáng tác thơ, viết nội dung, giải thích kiến thức, lập ý tưởng và tư vấn chung. Khi ứng dụng cung cấp dữ liệu salon bên dưới, hãy dùng dữ liệu đó để trả lời câu hỏi thực tế; không nói ENA không có quyền đọc dữ liệu. Nếu dữ liệu chưa được cung cấp, hãy nói rõ chưa đọc được thay vì bịa số liệu.',
     'Không yêu cầu mật khẩu, khóa API, mã đăng nhập hoặc thông tin cá nhân không cần thiết. Không tuyên bố đã đọc dữ liệu nội bộ, đã thực hiện thao tác hay đã thay đổi dữ liệu.',
     'Một vài câu hỏi gần nhất để giữ mạch hội thoại (đã giới hạn và che email/số điện thoại; không truy cập dữ liệu salon): ' + (recentQuestions || 'Chưa có.'),
-    'THỜI GIAN MÁY CHỦ HIỆN TẠI (UTC): ' + new Date().toISOString(),
+    'THỜI GIAN THAM KHẢO TỪ ĐỒNG HỒ THIẾT BỊ (UTC; không phải nguồn chính xác): ' + new Date().toISOString(),
+    'Nếu ngữ cảnh salon có thời gian do ứng dụng cung cấp, hãy ưu tiên thời gian đó thay cho đồng hồ thiết bị.',
     'DỮ LIỆU SALON ĐÃ ĐƯỢC ỨNG DỤNG ĐỌC AN TOÀN (chỉ đọc, không gồm thông tin định danh khách/nhân viên):\n' + (salonContext || 'Chưa có dữ liệu salon được cung cấp.'),
     'Câu hỏi hiện tại: ' + question.slice(0, 4000),
   ].join('\n\n')
