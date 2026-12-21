@@ -18,7 +18,7 @@ async function getTrustedServerTime(): Promise<Date | null> {
   const workerUrl = rawWorkerUrl.endsWith('/') ? rawWorkerUrl.slice(0, -1) : rawWorkerUrl
   if (!workerUrl) return null
   try {
-    const response = await fetch(workerUrl + '/api/time', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
+    const response = await fetch(workerUrl + '/api/time', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2_500) })
     if (!response.ok) return null
     const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
     const timestamp = typeof payload.epochMs === 'number' ? payload.epochMs : typeof payload.iso === 'string' ? Date.parse(payload.iso) : NaN
