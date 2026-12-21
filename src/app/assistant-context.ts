@@ -85,7 +85,7 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
     const name = product?.name ?? 'Vật tư không còn trong danh mục'
     const previous = materialUsage.get(key) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Set<string>() }
     previous.quantity += movement.quantity
-    const service = movement.notes.replace(/^ENA ghi nhận vật tư tiêu hao cho dịch vụ /, '').replace(/ \\(xuất kho độc lập.*$/, '') || 'Xuất kho vật tư riêng'
+    const service = movement.notes.replace(/^ENA ghi nhận vật tư tiêu hao cho dịch vụ /, '').replace(/ \(xuất kho độc lập.*$/, '') || 'Xuất kho vật tư riêng'
     previous.services.add(service)
     materialUsage.set(key, previous)
   }
