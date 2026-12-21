@@ -73,7 +73,8 @@ export async function buildOwnerAssistantContext(salonId: string, now = new Date
         const unit = product?.unit ?? ''
         const previous = materialUsage.get(key) ?? { name, quantity: 0, unit, services: new Set<string>() }
         previous.quantity += consumption.quantity
-        previous.services.add(line.description)
+        const serviceName = services.find(service => service.id === line.referenceId)?.name ?? 'Dịch vụ không còn trong danh mục'
+        previous.services.add(serviceName)
         materialUsage.set(key, previous)
       }
     }
