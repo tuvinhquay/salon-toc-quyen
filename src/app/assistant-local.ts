@@ -151,7 +151,7 @@ function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRa
     const name = product?.name ?? 'Vật tư không còn trong danh mục'
     const current = usage.get(movement.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
     current.quantity += movement.quantity
-    const service = movement.notes.replace(/^ENA ghi nhận vật tư tiêu hao cho dịch vụ /, '').replace(/ \(xuất kho độc lập.*$/, '') || 'Xuất kho vật tư riêng'
+    const service = movement.notes.split(' (xuất kho độc lập')[0].replace('ENA ghi nhận vật tư tiêu hao cho dịch vụ ', '') || 'Xuất kho vật tư riêng'
     current.services.set(service, (current.services.get(service) ?? 0) + movement.quantity)
     usage.set(movement.productId, current)
   }
