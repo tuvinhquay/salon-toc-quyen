@@ -361,7 +361,7 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
     'Period=' + data.period + '; intent=' + intent + '.',
   ].join('\n')
   const materialAnswer = intent === 'inventory' ? materialUsageLookup(snapshot, question, range) : null\n  const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
-  return { answer: productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n'), safeContext, intent, period }
+  return { answer: materialAnswer ?? (productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n')), safeContext, intent, period }
 }
 
 /** Redact known local customer/employee names and contact details before an optional Gemini request. */
