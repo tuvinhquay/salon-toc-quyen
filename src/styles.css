@@ -938,3 +938,77 @@ body{background:var(--ui-canvas);color:var(--ui-ink)}
   .dashboard-3d-chart{overflow-x:auto;overflow-y:hidden}
 }
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none!important}}
+
+
+/* Phase 64 — softer reading surfaces across the workspace; preserve dashboard reference palette. */
+:root{
+  --ui-canvas:#e9efeb;
+  --ui-surface:#f4f7f4;
+  --ui-soft:#e7eee9;
+  --ui-border:#cbd8d0;
+  --ui-ink:#24332d;
+  --ui-muted:#53645c;
+}
+body,.main{background:#e9efeb!important;color:#24332d}
+.main .content{color:#24332d}
+.work-page,.module-page,.record-list,.settings-page,.settings-panel,.settings-card,
+.form-panel,.data-panel,.management-panel,.assistant-extra-panel{
+  color:#24332d
+}
+/* Replace glaring white fills in secondary screens with a soft, low-glare green-grey. */
+.work-form,.record,.card,.module-page,.assistant-status-row,
+.assistant-conversation-panel,.assistant-memory,.assistant-welcome,
+.assistant-adviser-note,.assistant-extra-panel,.owner-tenant-setup,
+.auth-card,.access-card,.expense-category-list>span{
+  background:#f4f7f4!important;
+  border-color:#cbd8d0!important;
+  color:#24332d
+}
+.record{background:#f1f5f2!important}
+.work-form,.record-list,.assistant-memory,.assistant-status-row{
+  box-shadow:0 2px 8px rgba(25,49,39,.045)!important
+}
+.work-page :where(h1,h2,h3,h4,strong,b,label,legend,summary),
+.module-page :where(h1,h2,h3,h4,strong,b,label),
+.assistant-extra-panel>summary{color:#263b32}
+.work-page :where(p,small,li,.muted,.helper-text,.field-hint,.form-hint),
+.module-page>p,.assistant-memory p,.assistant-memory small{color:#53645c}
+.work-page :where(input,select,textarea),.field input,.field select,.field textarea,
+.list-heading input,.owner-tenant-setup input{
+  background:#f9fbf9!important;color:#24332d!important;
+  border-color:#bdcdc2!important
+}
+.work-page :where(input,select,textarea)::placeholder,
+.assistant-composer textarea::placeholder{color:#78877f!important;opacity:1}
+.work-page :where(button:not(.primary-button),.subtle-button,.icon-button),
+.assistant-suggestion,.account-logout-button{
+  background:#edf3ef;color:#29483b;border-color:#c5d4ca
+}
+.work-page :where(button:not(.primary-button),.subtle-button,.icon-button):hover,
+.assistant-suggestion:hover{background:#e2ece5;color:#1d4938}
+.assistant-chat{background:#e8efea!important;border-color:#cbd8d0!important}
+.assistant-message-body{background:#f7faf7!important;border-color:#d0dcd4!important}
+.assistant-message.user .assistant-message-body{background:#175b49!important;color:#fff!important}
+.assistant-message.user .assistant-message-content,
+.assistant-message.user .assistant-message-content p{color:#fff!important}
+.assistant-message-content,.assistant-message-content p{color:#24332d!important}
+.assistant-composer{background:#f4f7f4!important;border-color:#bdcdc2!important}
+.assistant-composer textarea{color:#24332d!important}
+.notice,.formula-panel,.service-checks,.empty-state{
+  background:#eaf1ec!important;color:#344b40!important;border-color:#cfdbd3!important
+}
+.notice b,.notice p,.formula-panel,.service-checks label{color:#40564b!important}
+.auth-screen{background:#e9efeb!important}
+.auth-card{box-shadow:0 8px 24px rgba(25,49,39,.07)!important}
+.assistant-send-button{flex:none;min-width:46px;min-height:44px;padding:0 13px}
+.assistant-send-button span{display:inline}
+@media(max-width:700px){
+  .assistant-composer{display:flex!important;flex-direction:row!important;align-items:flex-end!important;gap:8px!important;padding:8px!important}
+  .assistant-composer textarea{flex:1 1 auto!important;width:0;min-width:0;min-height:48px!important;max-height:104px!important;padding:8px!important}
+  .assistant-composer .assistant-send-button{
+    align-self:flex-end!important;display:grid!important;place-items:center!important;
+    width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important;
+    padding:0!important;border-radius:12px!important;gap:0!important
+  }
+  .assistant-send-button span{display:none!important}
+}
