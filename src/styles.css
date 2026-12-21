@@ -666,3 +666,56 @@ button,input,select,textarea{font:inherit}
   .dashboard-metrics .card{padding:17px}
 }
 @media(prefers-reduced-motion:reduce){.assistant-chat{scroll-behavior:auto}}
+
+
+/* Readability pass: plain-language UI with stronger contrast on mobile and desktop. */
+:root {
+  color: #211a16;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body, button, input, select, textarea {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.main header small, .hero > small, .heading small, .work-intro small,
+.module-page > small, .auth-card > small, .muted-label {
+  color: #66564a;
+  font-weight: 700;
+}
+.card > small, .field, .record-note, .work-form > small,
+.record p, .record small, .empty-state, .module-page > p,
+.auth-card > p, .hero p, .notice p, .assistant-message-body small {
+  color: #51463e;
+}
+.card p, .work-intro p, .module-page > p, .auth-card > p,
+.hero p, .notice p, .record-note, .record p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.field { font-size: 12px; font-weight: 600; }
+.field input, .field select, .field textarea, .list-heading input {
+  color: #241d18;
+  font-size: 14px;
+}
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+.assistant-message-body small { font-size: 11px; font-weight: 700; letter-spacing: .35px; }
+.assistant-message-content, .assistant-message-content p {
+  color: #29211c;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.assistant-role-badge {
+  color: #49372b;
+  background: #f1e5d8;
+  border: 1px solid #cdb69f;
+}
+.notice, .assistant-adviser-note, .success-message {
+  color: #3f342c;
+}
+@media (max-width: 700px) {
+  .main header small, .hero > small, .heading small, .work-intro small { font-size: 11px; }
+  .card > small, .record small, .work-form > small { font-size: 12px; }
+  .card h3, .work-page h3 { font-size: 18px; }
+  .assistant-message-content, .assistant-message-content p { font-size: 14px; }
+}
