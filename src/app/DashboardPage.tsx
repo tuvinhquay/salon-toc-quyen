@@ -57,7 +57,7 @@ export function DashboardPage(){
  const maxBar=Math.max(1,...bars.flatMap(x=>[x.income,x.expenses]))
  const pieTotal=totals.byCategory.reduce((n,x)=>n+x[1],0)
  let cumulative=0
- const pieStops=totals.byCategory.slice(0,6).map(([name,value],i)=>{const start=cumulative;cumulative+=value/Math.max(1,pieTotal)*100;return palette[i%palette.length]+' '+start+'% '+cumulative+'%'})
+ const pieStops=totals.byCategory.slice(0,6).map(([,value],i)=>{const start=cumulative;cumulative+=value/Math.max(1,pieTotal)*100;return palette[i%palette.length]+' '+start+'% '+cumulative+'%'})
  const pieBackground=pieStops.length?'conic-gradient('+pieStops.join(',')+')':'conic-gradient(#dce4dd 0% 100%)'
  const activeEmployees=data.employees.filter(x=>x.status==='active').length
  const activeProducts=data.products.filter(x=>x.active).length
@@ -84,7 +84,7 @@ export function DashboardPage(){
    </div>
    <div className="salon-charts-grid">
     <section className="salon-chart-card"><div className="salon-chart-title"><div><b>Thu và chi theo thời gian</b><small>{period==='day'?'Theo khung giờ':period==='month'?'Theo từng giai đoạn trong tháng':period==='quarter'?'Theo tháng trong quý':'Theo tháng trong năm'}</small></div><span className="chart-legend"><i/> Thu <i className="expense-dot"/> Chi</span></div>
-     <div className="salon-bar-chart">{bars.map((b,i)=><div className="salon-bar-slot" key={b.label}><div className="salon-bars"><span className="income-bar" style={{height:(b.income/maxBar*100)+'%'}} title={'Thu '+formatVnd(b.income)}/><span className="expense-bar" style={{height:(b.expenses/maxBar*100)+'%'}} title={'Chi '+formatVnd(b.expenses)}/></div><small>{b.label}</small></div>)}</div>
+     <div className="salon-bar-chart">{bars.map(b=><div className="salon-bar-slot" key={b.label}><div className="salon-bars"><span className="income-bar" style={{height:(b.income/maxBar*100)+'%'}} title={'Thu '+formatVnd(b.income)}/><span className="expense-bar" style={{height:(b.expenses/maxBar*100)+'%'}} title={'Chi '+formatVnd(b.expenses)}/></div><small>{b.label}</small></div>)}</div>
     </section>
     <section className="salon-chart-card salon-pie-card"><div className="salon-chart-title"><div><b>Cơ cấu chi phí</b><small>Theo danh mục đã ghi nhận</small></div></div><div className="salon-pie-layout"><div className="salon-donut" style={{background:pieBackground}}><div><b>{formatVnd(pieTotal)}</b><small>Tổng chi</small></div></div><div className="salon-pie-legend">{totals.byCategory.slice(0,6).map(([name,value],i)=><div key={name}><i style={{background:palette[i%palette.length]}}/><span>{name}</span><b>{Math.round(value/Math.max(1,pieTotal)*100)}%</b></div>)}{!totals.byCategory.length&&<small>Chưa có khoản chi trong kỳ.</small>}</div></div></section>
    </div>
