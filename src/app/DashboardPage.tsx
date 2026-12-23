@@ -10,7 +10,7 @@ type Period='day'|'month'|'quarter'|'year'
 type Data={employees:Employee[];products:Product[];payments:Payment[];refunds:Refund[];expenses:Expense[]}
 const empty:Data={employees:[],products:[],payments:[],refunds:[],expenses:[]}
 const periodLabels:Record<Period,string>={day:'Hôm nay',month:'Tháng này',quarter:'Quý này',year:'Năm nay'}
-const palette=['#b9945b','#1d5a49','#7b8d7a','#d5bfa0','#8a6b50','#a9b9ac']
+const palette=['#d5b477','#b64f60','#8e5c9d','#d18a79','#76507e','#c38a52']
 function rangeFor(period:Period,now=new Date()){
  const start=period==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()):period==='month'?new Date(now.getFullYear(),now.getMonth(),1):period==='quarter'?new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1):new Date(now.getFullYear(),0,1)
  const end=period==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()+1):period==='month'?new Date(now.getFullYear(),now.getMonth()+1,1):period==='quarter'?new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3+3,1):new Date(now.getFullYear()+1,0,1)
