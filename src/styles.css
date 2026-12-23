@@ -1359,3 +1359,25 @@ body{background:#17121b!important;color:var(--salon-text)!important}
  .main header{background:rgba(27,19,31,.96)!important}
  .content{background:transparent!important}
 }
+
+/* Consistent deep-plum surfaces across inventory, workflow, reports and ENA. */
+.custom-fields-editor,.custom-field-row,.expense-category-tools,.expense-category-list,.formula-panel,.service-checks,.report-empty,.cards,.report-net-card,.revenue-chart,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel,.assistant-memory,.assistant-adviser-note{
+ background:rgba(38,27,43,.94)!important;border:1px solid rgba(198,158,105,.34)!important;color:#eee1d9!important;border-radius:14px!important;box-shadow:0 10px 26px rgba(0,0,0,.18)!important
+}
+.assistant-page,.assistant-page *{--assistant-ink:#f0e5dc}
+.assistant-role-badge,.assistant-status-row,.assistant-status-dot{color:#e2c18a!important}
+.assistant-message-body,.assistant-message-content,.assistant-section-title,.assistant-memory,.assistant-adviser-note{color:#eadde0!important}
+.assistant-message-icon,.assistant-memory-icon{background:rgba(118,84,127,.25)!important;color:#e5c58d!important;border-color:rgba(213,180,119,.35)!important}
+.assistant-composer{background:rgba(25,18,30,.96)!important;border:1px solid rgba(213,180,119,.48)!important;border-radius:15px!important}
+.assistant-composer textarea,.assistant-composer input{background:rgba(15,12,19,.94)!important;color:#f3e8de!important;border:1px solid rgba(185,154,196,.35)!important}
+.assistant-suggestion{background:rgba(118,84,127,.2)!important;border:1px solid rgba(185,154,196,.35)!important;color:#eadce3!important}
+.assistant-send-button{background:linear-gradient(135deg,#a94c55,#76507e)!important;border:1px solid #d5b477!important;color:#fff0df!important}
+.record-actions button,.form-actions button{font-weight:650}
+.record-list,.list-heading{color:#f0e4da!important}
+.list-heading h3,.list-heading b{color:#f0dfc5!important}
+.custom-field-row input,.expense-category-tools input,.expense-category-tools select{background:#211925!important;color:#f4e8df!important;border-color:rgba(213,180,119,.36)!important}
+.report-presets{color:#e8d9df!important}
+.report-net-card{background:linear-gradient(135deg,rgba(125,57,75,.9),rgba(83,47,91,.94))!important}
+.revenue-chart svg text,.revenue-chart .recharts-text{fill:#d9cbd0!important}
+.auth-screen .auth-card{box-shadow:0 20px 60px rgba(0,0,0,.42)!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #dfbd80!important;outline-offset:2px}
