@@ -1,52 +1,96 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, Users, Scissors, Package, RefreshCw, ArrowDownLeft, ArrowUpRight, TrendingUp, Sparkles } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined, Package, Plus, RefreshCw, Scissors, Sparkles, Users, Wallet } from 'lucide-react'
 import { useOwnerContext } from '../auth/OwnerContext'
-import { listAppointments, listCustomers, listEmployees, listInventoryLots, listProducts, listPayments, listRefunds, listExpenses } from '../db/repositories'
-import type { Appointment, Customer, Employee, Expense, InventoryLot, Payment, Product, Refund } from '../db/types'
+import { listEmployees, listProducts, listPayments, listRefunds, listExpenses } from '../db/repositories'
+import type { Employee, Expense, Payment, Product, Refund } from '../db/types'
 import { formatVnd } from '../lib/format'
-type DashboardData={appointments:Appointment[];customers:Customer[];employees:Employee[];products:Product[];lots:InventoryLot[];payments:Payment[];refunds:Refund[];expenses:Expense[]}
-const empty:DashboardData={appointments:[],customers:[],employees:[],products:[],lots:[],payments:[],refunds:[],expenses:[]}
-type Period='today'|'week'|'month'
-function periodRange(period:Period,now=new Date()){const end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);let start:Date;if(period==='today')start=new Date(now.getFullYear(),now.getMonth(),now.getDate());else if(period==='week'){start=new Date(now.getFullYear(),now.getMonth(),now.getDate());start.setDate(start.getDate()-(start.getDay()+6)%7)}else start=new Date(now.getFullYear(),now.getMonth(),1);return{start:start.getTime(),end:end.getTime()}}
-function sumInRange(rows:Array<{paidAt?:string;refundedAt?:string;amountVnd:number;status?:string}>,start:number,end:number,dateKey:'paidAt'|'refundedAt'){return rows.filter(row=>{const value=row[dateKey];return Boolean(value)&&Date.parse(value!)>=start&&Date.parse(value!)<end&&row.status!=='void'}).reduce((total,row)=>total+row.amountVnd,0)}
-export function DashboardPage(){
- const actor=useOwnerContext(),[data,setData]=useState<DashboardData>(empty),[busy,setBusy]=useState(true),[error,setError]=useState(''),[period,setPeriod]=useState<Period>('today')
- async function reload(){setBusy(true);setError('');try{const [appointments,customers,employees,products,lots,payments,refunds,expenses]=await Promise.all([listAppointments(actor),listCustomers(actor),listEmployees(actor),listProducts(actor),listInventoryLots(actor),listPayments(actor),listRefunds(actor),listExpenses(actor)]);setData({appointments,customers,employees,products,lots,payments,refunds,expenses})}catch(e){setError(e instanceof Error?e.message:'Không tải được dữ liệu tổng quan.')}finally{setBusy(false)}}
- useEffect(()=>{void reload()},[actor.salonId,actor.actorId,actor.deviceId])
- const range=periodRange(period),finance=useMemo(()=>{const payments=data.payments.filter(x=>Date.parse(x.paidAt)>=range.start&&Date.parse(x.paidAt)<range.end&&x.status!=='void'),refunds=data.refunds.filter(x=>Date.parse(x.refundedAt)>=range.start&&Date.parse(x.refundedAt)<range.end),expenses=data.expenses.filter(x=>Date.parse(x.paidAt)>=range.start&&Date.parse(x.paidAt)<range.end);const collected=payments.reduce((n,x)=>n+x.amountVnd,0),refunded=refunds.reduce((n,x)=>n+x.amountVnd,0),spent=expenses.reduce((n,x)=>n+x.amountVnd,0),categories=expenses.reduce<Record<string,number>>((acc,x)=>{acc[x.category]=(acc[x.category]??0)+x.amountVnd;return acc},{});return{collected,refunded,spent,net:collected-refunded-spent,categories:Object.entries(categories).sort((a,b)=>b[1]-a[1]).slice(0,5)}},[data,range.start,range.end])
- const trend=useMemo(()=>Array.from({length:6},(_,index)=>{const now=new Date(),start=new Date(now.getFullYear(),now.getMonth()-(5-index),1),end=new Date(now.getFullYear(),now.getMonth()-(4-index),1),collected=sumInRange(data.payments,start.getTime(),end.getTime(),'paidAt'),refunded=sumInRange(data.refunds,start.getTime(),end.getTime(),'refundedAt'),spent=data.expenses.filter(x=>Date.parse(x.paidAt)>=start.getTime()&&Date.parse(x.paidAt)<end.getTime()).reduce((n,x)=>n+x.amountVnd,0);return{label:start.toLocaleDateString('vi-VN',{month:'short'}),collected,refunded,spent,net:collected-refunded-spent}}),[data])
- const trendMax=Math.max(1,...trend.flatMap(item=>[item.collected,item.spent+item.refunded]))
- const todayRange=periodRange('today'),weekRange=periodRange('week'),monthRange=periodRange('month')
- const sumPayments=(rows:Payment[],r:{start:number;end:number})=>rows.filter(x=>Date.parse(x.paidAt)>=r.start&&Date.parse(x.paidAt)<r.end&&x.status!=='void').reduce((n,x)=>n+x.amountVnd,0)
- const today=data.appointments.filter(x=>Date.parse(x.startAt)>=todayRange.start&&Date.parse(x.startAt)<todayRange.end&&x.status!=='cancelled'&&x.status!=='no_show').sort((a,b)=>a.startAt.localeCompare(b.startAt))
- const activeEmployees=data.employees.filter(x=>x.status==='active').length
- const stock=data.products.map(product=>({product,quantity:data.lots.filter(l=>l.productId===product.id&&l.status==='active'&&(!l.expiresAt||Date.parse(l.expiresAt)>Date.now())).reduce((n,l)=>n+l.quantityRemaining,0)})),lowStock=stock.filter(x=>x.quantity<=x.product.minimumStock)
- const periodLabel=period==='today'?'Hôm nay':period==='week'?'Tuần này':'Tháng này'
- return <section className="work-page owner-dashboard">
-  <div className="work-intro"><div><small>TÓC QUYỀN · ĐIỀU HÀNH SALON</small><h2>Tình hình kinh doanh</h2><p>{new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})} · Số liệu trực tiếp từ thiết bị này.</p></div><button className="subtle-button" onClick={()=>void reload()} disabled={busy}><RefreshCw size={14}/> Làm mới</button></div>
-  {error&&<p className="form-error" role="alert">{error}</p>}
-  <div className="quick-actions"><div><small>THAO TÁC NHANH</small><h3>Bắt đầu công việc</h3><p>Mở nhanh những chức năng thường dùng.</p></div><div className="quick-action-links"><Link to={"/pos" as never}>+ Tạo đơn dịch vụ</Link><Link to={"/reports" as never}>+ Ghi khoản chi</Link><Link to={"/inventory" as never}>+ Quản lý kho & vật tư</Link><Link to={"/appointments" as never}>+ Lịch hẹn</Link><Link to={"/employees" as never}>+ Nhân viên</Link><Link to={"/assistant" as never}>+ Hỏi ENA</Link></div></div>
-  <section className="dashboard-finance"><div className="dashboard-finance-heading"><div><small>TỔNG QUAN THU CHI</small><h3>{periodLabel}</h3></div><div className="period-switch" role="group" aria-label="Chọn khoảng thời gian">{(['today','week','month'] as Period[]).map(p=><button key={p} type="button" className={period===p?'active':''} onClick={()=>setPeriod(p)}>{p==='today'?'Ngày':p==='week'?'Tuần':'Tháng'}</button>)}</div></div>
-   <article className="dashboard-net"><small>CHÊNH LỆCH THU – CHI</small><strong>{busy?'Đang tải…':formatVnd(finance.net)}</strong><span>Đã thu − hoàn tiền − khoản chi đã ghi nhận. Chưa phải lợi nhuận kế toán.</span></article>
-   <div className="dashboard-finance-grid"><article><ArrowDownLeft/><small>ĐÃ THU</small><b>{busy?'—':formatVnd(finance.collected)}</b></article><article><ArrowUpRight/><small>ĐÃ CHI</small><b>{busy?'—':formatVnd(finance.spent)}</b></article><article><TrendingUp/><small>ĐÃ HOÀN</small><b>{busy?'—':formatVnd(finance.refunded)}</b></article></div>
-   <div className="dashboard-category"><b>Khoản chi theo danh mục</b>{finance.categories.length?finance.categories.map(([name,value])=><div className="dashboard-category-row" key={name}><span>{name}</span><strong>{formatVnd(value)}</strong></div>):<p className="empty-state">Chưa có khoản chi trong khoảng thời gian này.</p>}</div><Link className="dashboard-report-link" to={"/reports" as never}>Xem báo cáo thu chi đầy đủ →</Link>
-  </section>
-  <section className="dashboard-visual-panel">
-   <div className="dashboard-visual-heading"><div><small>PHÂN TÍCH 6 THÁNG</small><h3>Nhịp kinh doanh của salon</h3><p>So sánh tiền đã thu với tiền chi và hoàn khách, lấy trực tiếp từ sổ thu chi trên thiết bị.</p></div><span className="dashboard-visual-chip"><Sparkles size={14}/> Góc nhìn 3D</span></div>
-   <div className="dashboard-3d-legend"><span><i className="income"/>Tiền đã thu</span><span><i className="outgoing"/>Tiền chi + hoàn</span></div>
-   <div className="dashboard-3d-chart" role="img" aria-label="Biểu đồ cột ba chiều so sánh tiền đã thu với tiền chi và hoàn khách trong sáu tháng gần nhất">
-    {trend.map(item=><div className="dashboard-3d-column" key={item.label}><div className="dashboard-3d-stage">
-      <div className="dashboard-3d-bar income" style={{height:(item.collected/trendMax*100)+'%'}} title={item.label+' · Đã thu '+formatVnd(item.collected)}><span/></div>
-      <div className="dashboard-3d-bar outgoing" style={{height:((item.spent+item.refunded)/trendMax*100)+'%'}} title={item.label+' · Chi và hoàn '+formatVnd(item.spent+item.refunded)}><span/></div>
-     </div><b>{item.label}</b><small>{formatVnd(item.net)}</small></div>)}
-   </div>
-   <div className="dashboard-visual-foot"><span>Tiền thu: <b>{formatVnd(trend.reduce((n,x)=>n+x.collected,0))}</b></span><span>Chi + hoàn: <b>{formatVnd(trend.reduce((n,x)=>n+x.spent+x.refunded,0))}</b></span></div>
-  </section>
-  <div className="dashboard-activity"><article><small>ĐÃ THU HÔM NAY</small><b>{formatVnd(sumPayments(data.payments,todayRange))}</b></article><article><small>ĐÃ THU TUẦN NÀY</small><b>{formatVnd(sumPayments(data.payments,weekRange))}</b></article><article><small>ĐÃ THU THÁNG NÀY</small><b>{formatVnd(sumPayments(data.payments,monthRange))}</b></article></div>
 
-  <div className="cards dashboard-metrics"><article className="card"><CalendarDays/><small>LỊCH HẸN HÔM NAY</small><h3>{today.length}</h3><p>Lịch không bị hủy hoặc bỏ hẹn.</p></article><article className="card"><Users/><small>KHÁCH HÀNG</small><h3>{data.customers.length}</h3><p>Hồ sơ đang hoạt động.</p></article><article className="card"><Scissors/><small>NHÂN VIÊN ĐANG HOẠT ĐỘNG</small><h3>{activeEmployees}</h3><p>Tổng {data.employees.length} hồ sơ nhân viên.</p></article><article className="card"><Package/><small>SẢN PHẨM / VẬT TƯ</small><h3>{data.products.length}</h3><p>{lowStock.length} mặt hàng cần kiểm tra tồn.</p></article></div>
-  <div className="work-form"><div className="list-heading"><h3>Lịch hẹn hôm nay</h3><Link to={"/appointments" as never}>Xem lịch →</Link></div>{today.length?today.slice(0,8).map(x=><article className="record" key={x.id}><div><b>{new Date(x.startAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})} · {x.customerNameSnapshot}</b><p>{x.customerPhoneSnapshot||'Không có số điện thoại'} · {x.status}</p></div></article>):<p className="empty-state">{busy?'Đang tải dữ liệu…':'Chưa có lịch hẹn hôm nay.'}</p>}</div>
-  <div className="work-form"><div className="list-heading"><h3>Cảnh báo tồn kho</h3><Link to={"/inventory" as never}>Mở kho →</Link></div>{lowStock.length?lowStock.map(({product,quantity})=><article className="record" key={product.id}><div><b>{product.name}</b><p>Còn trong kho: {quantity} {product.unit} · Mức cần có: {product.minimumStock}</p></div></article>):<p className="empty-state">{busy?'Đang kiểm tra tồn kho…':'Không có mặt hàng nào thấp hơn mức tồn cần có.'}</p>}</div>
+type Period='day'|'month'|'quarter'|'year'
+type Data={employees:Employee[];products:Product[];payments:Payment[];refunds:Refund[];expenses:Expense[]}
+const empty:Data={employees:[],products:[],payments:[],refunds:[],expenses:[]}
+const periodLabels:Record<Period,string>={day:'Hôm nay',month:'Tháng này',quarter:'Quý này',year:'Năm nay'}
+const palette=['#b9945b','#1d5a49','#7b8d7a','#d5bfa0','#8a6b50','#a9b9ac']
+function rangeFor(period:Period,now=new Date()){
+ const start=period==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()):period==='month'?new Date(now.getFullYear(),now.getMonth(),1):period==='quarter'?new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1):new Date(now.getFullYear(),0,1)
+ const end=period==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()+1):period==='month'?new Date(now.getFullYear(),now.getMonth()+1,1):period==='quarter'?new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3+3,1):new Date(now.getFullYear()+1,0,1)
+ return {start:start.getTime(),end:end.getTime()}
+}
+function inRange(value:string,start:number,end:number){const t=Date.parse(value);return Number.isFinite(t)&&t>=start&&t<end}
+function bucketsFor(period:Period,data:Data,now=new Date()){
+ const slots:Array<{label:string;start:number;end:number}>=[]
+ if(period==='day'){
+  for(let h=7;h<=21;h+=2){const start=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h).getTime();slots.push({label:String(h).padStart(2,'0')+'h',start,end:start+2*3600000})}
+ }else if(period==='month'){
+  const endDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()
+  for(let d=1;d<=endDay;d+=Math.ceil(endDay/6)){const start=new Date(now.getFullYear(),now.getMonth(),d).getTime();const next=Math.min(endDay+1,d+Math.ceil(endDay/6));slots.push({label:d+'-'+(next-1),start,end:new Date(now.getFullYear(),now.getMonth(),next).getTime()})}
+ }else if(period==='quarter'){
+  const first=Math.floor(now.getMonth()/3)*3
+  for(let i=0;i<3;i++){const start=new Date(now.getFullYear(),first+i,1).getTime();slots.push({label:'T'+(first+i+1),start,end:new Date(now.getFullYear(),first+i+1,1).getTime()})}
+ }else{
+  for(let i=0;i<12;i++){const start=new Date(now.getFullYear(),i,1).getTime();slots.push({label:'T'+(i+1),start,end:new Date(now.getFullYear(),i+1,1).getTime()})}
+ }
+ return slots.map(slot=>({
+  ...slot,
+  income:data.payments.filter(x=>x.status!=='void'&&inRange(x.paidAt,slot.start,slot.end)).reduce((n,x)=>n+x.amountVnd,0),
+  expenses:data.expenses.filter(x=>inRange(x.paidAt,slot.start,slot.end)).reduce((n,x)=>n+x.amountVnd,0),
+ }))
+}
+export function DashboardPage(){
+ const actor=useOwnerContext()
+ const [data,setData]=useState<Data>(empty)
+ const [busy,setBusy]=useState(true)
+ const [error,setError]=useState('')
+ const [period,setPeriod]=useState<Period>('month')
+ async function reload(){setBusy(true);setError('');try{const [employees,products,payments,refunds,expenses]=await Promise.all([listEmployees(actor),listProducts(actor),listPayments(actor),listRefunds(actor),listExpenses(actor)]);setData({employees,products,payments,refunds,expenses})}catch(e){setError(e instanceof Error?e.message:'Không tải được dữ liệu salon.')}finally{setBusy(false)}}
+ useEffect(()=>{void reload()},[actor.salonId,actor.actorId,actor.deviceId])
+ const range=rangeFor(period)
+ const totals=useMemo(()=>{
+  const payments=data.payments.filter(x=>x.status!=='void'&&inRange(x.paidAt,range.start,range.end))
+  const refunds=data.refunds.filter(x=>inRange(x.refundedAt,range.start,range.end))
+  const expenses=data.expenses.filter(x=>inRange(x.paidAt,range.start,range.end))
+  const income=payments.reduce((n,x)=>n+x.amountVnd,0),refunded=refunds.reduce((n,x)=>n+x.amountVnd,0),spent=expenses.reduce((n,x)=>n+x.amountVnd,0)
+  const byCategory=expenses.reduce<Record<string,number>>((a,x)=>{a[x.category]=(a[x.category]??0)+x.amountVnd;return a},{})
+  return {income,refunded,spent,net:income-refunded-spent,byCategory:Object.entries(byCategory).sort((a,b)=>b[1]-a[1])}
+ },[data,range.start,range.end])
+ const bars=useMemo(()=>bucketsFor(period,data),[period,data])
+ const maxBar=Math.max(1,...bars.flatMap(x=>[x.income,x.expenses]))
+ const pieTotal=totals.byCategory.reduce((n,x)=>n+x[1],0)
+ let cumulative=0
+ const pieStops=totals.byCategory.slice(0,6).map(([name,value],i)=>{const start=cumulative;cumulative+=value/Math.max(1,pieTotal)*100;return palette[i%palette.length]+' '+start+'% '+cumulative+'%'})
+ const pieBackground=pieStops.length?'conic-gradient('+pieStops.join(',')+')':'conic-gradient(#dce4dd 0% 100%)'
+ const activeEmployees=data.employees.filter(x=>x.status==='active').length
+ const activeProducts=data.products.filter(x=>x.active).length
+ return <section className="work-page premium-dashboard">
+  <div className="salon-welcome">
+   <div><span className="eyebrow">TÓC QUYỀN · SALON & HAIR STUDIO</span><h2>Không gian điều hành</h2><p>{new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})} · Chào mừng bạn trở lại.</p></div>
+   <button className="subtle-button" onClick={()=>void reload()} disabled={busy}><RefreshCw size={15}/> Làm mới</button>
+  </div>
+  {error&&<p className="form-error" role="alert">{error}</p>}
+  <div className="salon-shortcuts">
+   <Link to={'/inventory' as never}><Package/><span><b>Sản phẩm</b><small>Thêm · sửa · quản lý</small></span><Plus/></Link>
+   <Link to={'/services' as never}><Scissors/><span><b>Dịch vụ</b><small>Danh mục & bảng giá</small></span><Plus/></Link>
+   <Link to={'/workflow' as never}><Users/><span><b>Phân công</b><small>Giao việc cho nhân viên</small></span><Plus/></Link>
+   <Link to={'/pos' as never}><Wallet/><span><b>Tạo đơn</b><small>Ghi nhận thanh toán</small></span><Plus/></Link>
+  </div>
+  <section className="salon-finance-panel">
+   <div className="salon-section-heading"><div><span className="eyebrow">BỨC TRANH TÀI CHÍNH</span><h3>Doanh thu & dòng tiền</h3></div><div className="salon-period-tabs">{(['day','month','quarter','year'] as Period[]).map(p=><button key={p} className={period===p?'active':''} onClick={()=>setPeriod(p)}>{p==='day'?'Ngày':p==='month'?'Tháng':p==='quarter'?'Quý':'Năm'}</button>)}</div></div>
+   <p className="salon-period-caption">{periodLabels[period]} · Số liệu thực tế được ghi nhận trên thiết bị.</p>
+   <div className="salon-kpi-grid">
+    <article className="salon-kpi primary"><span><ArrowDownRight/> DOANH THU ĐÃ THU</span><strong>{busy?'Đang tải…':formatVnd(totals.income)}</strong><small>Tiền thanh toán hợp lệ</small></article>
+    <article className="salon-kpi"><span><ArrowUpRight/> CHI PHÍ</span><strong>{busy?'—':formatVnd(totals.spent)}</strong><small>Khoản chi đã ghi nhận</small></article>
+    <article className="salon-kpi"><span><Wallet/> HOÀN KHÁCH</span><strong>{busy?'—':formatVnd(totals.refunded)}</strong><small>Khoản hoàn tiền</small></article>
+    <article className="salon-kpi"><span><ChartNoAxesCombined/> CÒN LẠI SAU THU CHI</span><strong>{busy?'—':formatVnd(totals.net)}</strong><small>Chưa trừ giá vốn & nghĩa vụ thuế</small></article>
+   </div>
+   <div className="salon-charts-grid">
+    <section className="salon-chart-card"><div className="salon-chart-title"><div><b>Thu và chi theo thời gian</b><small>{period==='day'?'Theo khung giờ':period==='month'?'Theo từng giai đoạn trong tháng':period==='quarter'?'Theo tháng trong quý':'Theo tháng trong năm'}</small></div><span className="chart-legend"><i/> Thu <i className="expense-dot"/> Chi</span></div>
+     <div className="salon-bar-chart">{bars.map((b,i)=><div className="salon-bar-slot" key={b.label}><div className="salon-bars"><span className="income-bar" style={{height:(b.income/maxBar*100)+'%'}} title={'Thu '+formatVnd(b.income)}/><span className="expense-bar" style={{height:(b.expenses/maxBar*100)+'%'}} title={'Chi '+formatVnd(b.expenses)}/></div><small>{b.label}</small></div>)}</div>
+    </section>
+    <section className="salon-chart-card salon-pie-card"><div className="salon-chart-title"><div><b>Cơ cấu chi phí</b><small>Theo danh mục đã ghi nhận</small></div></div><div className="salon-pie-layout"><div className="salon-donut" style={{background:pieBackground}}><div><b>{formatVnd(pieTotal)}</b><small>Tổng chi</small></div></div><div className="salon-pie-legend">{totals.byCategory.slice(0,6).map(([name,value],i)=><div key={name}><i style={{background:palette[i%palette.length]}}/><span>{name}</span><b>{Math.round(value/Math.max(1,pieTotal)*100)}%</b></div>)}{!totals.byCategory.length&&<small>Chưa có khoản chi trong kỳ.</small>}</div></div></section>
+   </div>
+   <p className="salon-finance-note">“Còn lại sau thu chi” là dòng tiền tham khảo: doanh thu đã thu trừ hoàn tiền và chi phí đã ghi. Không tự động coi đây là lợi nhuận kế toán.</p>
+   <Link className="salon-more-link" to={'/reports' as never}>Xem báo cáo chi tiết ngày · tháng · quý · năm →</Link>
+  </section>
+  <div className="salon-bottom-summary"><article><Package/><span><small>SẢN PHẨM ĐANG KINH DOANH</small><b>{activeProducts}</b></span><Link to={'/inventory' as never}>Quản lý</Link></article><article><Users/><span><small>NHÂN VIÊN ĐANG HOẠT ĐỘNG</small><b>{activeEmployees}</b></span><Link to={'/employees' as never}>Danh sách</Link></article><article className="salon-ena-card"><Sparkles/><span><small>TRỢ LÝ ĐIỀU HÀNH</small><b>ENA luôn sẵn sàng hỗ trợ</b></span><Link to={'/assistant' as never}>Mở ENA</Link></article></div>
  </section>
 }
