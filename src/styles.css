@@ -1244,3 +1244,9 @@ body{color:#26352e}
 .report-presets{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#f3ead6;font-size:11px}
 .revenue-chart{background:rgba(249,247,239,.94)}
 @media(max-width:700px){.salon-welcome{flex-direction:row}.salon-welcome h2{font-size:27px}.salon-welcome p{max-width:230px}.service-preset-chip{font-size:10px;padding:7px 9px}.archive-toggle{white-space:normal}}
+
+/* Preserve fixed overlays above the video layer on mobile and desktop. */
+.shell>.sidebar{z-index:2}
+.shell>.nav-drawer-backdrop{position:fixed;inset:0;z-index:55}
+.shell>.assistant-fab{position:fixed;z-index:50}
+@media(max-width:700px){.shell>.sidebar{position:fixed;z-index:60;inset:0 auto 0 0;width:min(86vw,340px);height:100dvh;transform:translateX(-105%)}.shell>.sidebar.drawer-open{transform:translateX(0)}}
