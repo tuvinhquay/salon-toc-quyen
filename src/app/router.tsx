@@ -2,7 +2,12 @@ import { createRootRoute, createRoute, createRouter } from '@tanstack/react-rout
 import { DashboardPage, ModulePage, RootLayout } from './App'
 import { navigation } from './navigation'
 
-const rootRoute = createRootRoute({ component: RootLayout })
+// Keep the dashboard visible if an installed PWA opens an old or unexpected
+// deep link that no longer exists in the current navigation table.
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  notFoundComponent: DashboardPage,
+})
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
