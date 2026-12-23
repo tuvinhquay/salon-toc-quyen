@@ -27,6 +27,7 @@ export function SettingsPage(){
  async function clear(){if(!window.confirm('Chỉ xóa các bản ghi có ID được đánh dấu dữ liệu mẫu của salon này. Dữ liệu thật sẽ được giữ nguyên. Bạn có chắc chắn?'))return;setBusy(true);setError('');setMessage('');try{const removed=await clearDemoData(actor);await reload();setMessage('Đã xóa dữ liệu mẫu: '+Object.values(removed).reduce((a,b)=>a+b,0)+' bản ghi.')}catch(e){setError(e instanceof Error?e.message:'Không thể xóa dữ liệu mẫu.')}finally{setBusy(false)}}
  return <section className="work-page">
   <div className="work-intro"><div><small>OWNER · THIẾT LẬP SALON</small><h2>Cài đặt</h2><p>Quản lý nhóm khách hàng, dữ liệu mẫu và trạng thái thiết lập trên thiết bị này.</p></div><button className="subtle-button" onClick={()=>void reload()}>Làm mới</button></div>
+  <AppearanceSettings/>
   <div className="work-form">
    <h3>Nhóm khách hàng tùy chỉnh</h3>
    <p className="record-note">Tạo nhóm theo tháng, quý hoặc mục đích riêng. Nhóm được lưu theo salon hiện tại và có thể gắn vào hồ sơ khách hàng. Xóa nhóm là lưu trữ, không xóa hồ sơ khách.</p>
