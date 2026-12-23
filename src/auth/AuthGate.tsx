@@ -17,7 +17,7 @@ function SignInScreen() {
     setBusy(true); setError(null)
     try { await signIn() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Đăng nhập thất bại.') } finally { setBusy(false) }
   }
-  return <main className="auth-screen"><section className="auth-card"><div className="auth-mark"><ShieldCheck size={26}/></div><small>SALON MANAGEMENT · OWNER ACCESS</small><h1>TÓC QUYỀN</h1><p>Không gian quản lý riêng dành cho chủ salon. Đăng nhập để tiếp tục.</p>{!configured ? <div className="auth-warning"><WifiOff size={17}/><span>Firebase chưa được cấu hình. Cần bổ sung cấu hình ứng dụng và bật Google Authentication trước khi đăng nhập.</span></div> : <button className="google-signin" onClick={handleSignIn} disabled={busy}>{busy?<LoaderCircle className="spin" size={18}/>:<Chrome size={18} />}{busy?'Đang kết nối…':'Đăng nhập bằng Google'}</button>}{error&&<p className="auth-error" role="alert">{error}</p>}<div className="auth-foot">DỮ LIỆU KINH DOANH ĐƯỢC BẢO VỆ</div></section></main>
+  return <main className="auth-screen"><video className="salon-video-background" autoPlay loop muted playsInline aria-hidden="true" preload="metadata"><source src="/videos/videosalo.mp4" type="video/mp4"/></video><div className="salon-video-tint" aria-hidden="true"/><section className="auth-card"><div className="auth-mark"><ShieldCheck size={26}/></div><small>SALON MANAGEMENT · OWNER ACCESS</small><h1>TÓC QUYỀN</h1><p>Không gian quản lý riêng dành cho chủ salon. Đăng nhập để tiếp tục.</p>{!configured ? <div className="auth-warning"><WifiOff size={17}/><span>Firebase chưa được cấu hình. Cần bổ sung cấu hình ứng dụng và bật Google Authentication trước khi đăng nhập.</span></div> : <button className="google-signin" onClick={handleSignIn} disabled={busy}>{busy?<LoaderCircle className="spin" size={18}/>:<Chrome size={18} />}{busy?'Đang kết nối…':'Đăng nhập bằng Google'}</button>}{error&&<p className="auth-error" role="alert">{error}</p>}<div className="auth-foot">DỮ LIỆU KINH DOANH ĐƯỢC BẢO VỆ</div></section></main>
 }
 
 function friendlyCreateError(cause: unknown) {
@@ -41,7 +41,7 @@ function AccessPending({message,onRetry,onLogOut,onSwitchAccount,retrying,email,
    try{await onSwitchAccount()}catch(cause){setActionError(cause instanceof Error?cause.message:'Chưa thể đổi tài khoản Google.')}
    finally{setSwitching(false)}
  }
- return <main className="auth-screen"><section className="auth-card access-card">
+ return <main className="auth-screen"><video className="salon-video-background" autoPlay loop muted playsInline aria-hidden="true" preload="metadata"><source src="/videos/videosalo.mp4" type="video/mp4"/></video><div className="salon-video-tint" aria-hidden="true"/><section className="auth-card access-card">
    <div className="auth-mark"><ShieldCheck size={25}/></div>
    <small>{canCreateSalon?'CHÀO MỪNG ĐẾN VỚI TÓC QUYỀN':'KIỂM TRA QUYỀN TRUY CẬP'}</small>
    <h1>{canCreateSalon?'Tạo salon của bạn':'Chưa thể truy cập'}</h1>
@@ -96,7 +96,7 @@ export function AuthGate() {
    void verify()
    return()=>{cancelled=true}
  },[userUid,retryCount])
- if(loading||(user&&(membership.status==='checking'||membership.uid!==userUid)))return <main className="auth-screen"><div className="auth-loading"><LoaderCircle className="spin"/>Đang kiểm tra quyền truy cập…</div></main>
+ if(loading||(user&&(membership.status==='checking'||membership.uid!==userUid)))return <main className="auth-screen"><video className="salon-video-background" autoPlay loop muted playsInline aria-hidden="true" preload="metadata"><source src="/videos/videosalo.mp4" type="video/mp4"/></video><div className="salon-video-tint" aria-hidden="true"/><div className="auth-loading"><LoaderCircle className="spin"/>Đang kiểm tra quyền truy cập…</div></main>
  if(!user)return <SignInScreen/>
  if(membership.status!=='active'||!membership.salonId)return <AccessPending message={membership.status==='missing'?'Tài khoản Google chưa có không gian salon.':membership.status==='blocked'?'Tài khoản đã có hồ sơ quyền chưa hợp lệ hoặc chưa được kích hoạt. Vui lòng liên hệ quản trị viên.':'Không thể xác minh quyền truy cập. Kiểm tra kết nối mạng và cấu hình Firebase rồi thử lại.'} onRetry={()=>setRetryCount(value=>value+1)} retrying={membership.status==='checking'} onLogOut={()=>void logOut()} onSwitchAccount={switchAccount} email={user.email??''} uid={user.uid} canCreateSalon={membership.status==='missing'} onCreateSalon={createOwnerTenant}/>
  const actor:ActorContext={salonId:membership.salonId,actorId:user.uid,deviceId}

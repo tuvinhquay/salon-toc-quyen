@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { Menu, Settings, Scissors, ShieldCheck, X } from 'lucide-react'
-import { navigation, navigationGroups } from './navigation'
+import { navigation, primaryNavigationGroups } from './navigation'
 import type { NavigationItem } from './navigation'
 import { useAuth } from '../auth/AuthProvider'
 import { CustomersPage, ServicesPage } from './OwnerModules'
@@ -28,6 +28,8 @@ function RootLayout(){
   return()=>window.removeEventListener('keydown',onKeyDown)
  },[drawerOpen])
  return <main className="shell">
+  <video className="salon-video-background" autoPlay loop muted playsInline aria-hidden="true" preload="metadata"><source src="/videos/videosalo.mp4" type="video/mp4"/></video>
+  <div className="salon-video-tint" aria-hidden="true"/>
   {drawerOpen&&<button type="button" className="nav-drawer-backdrop" aria-label="Đóng danh sách chức năng" onClick={()=>setDrawerOpen(false)}/>}
   <aside className={'sidebar'+(drawerOpen?' drawer-open':'')} aria-label="Danh sách chức năng" aria-hidden={!drawerOpen}>
    <div className="sidebar-topline">
@@ -35,7 +37,7 @@ function RootLayout(){
     <button type="button" className="drawer-close" aria-label="Đóng danh sách chức năng" onClick={()=>setDrawerOpen(false)}><X size={20}/></button>
    </div>
    <p className="muted-label">CÁC CHỨC NĂNG</p>
-   <nav className="desktop-nav" aria-label="Tất cả chức năng">{navigationGroups.map(({group,items})=><details className="nav-group" key={group} open={current.group===group}><summary>{group}<span>{items.length}</span></summary><div className="nav-group-links">{items.map(({label,to,Icon})=><Link key={to} to={to as never} className={pathname===to?'selected':''} aria-current={pathname===to?'page':undefined} onClick={()=>setDrawerOpen(false)}><Icon size={18}/><span>{label}</span>{pathname===to&&<i/>}</Link>)}</div></details>)}</nav>
+   <nav className="desktop-nav" aria-label="Tất cả chức năng">{primaryNavigationGroups.map(({group,items})=><details className="nav-group" key={group} open={current.group===group}><summary>{group}<span>{items.length}</span></summary><div className="nav-group-links">{items.map(({label,to,Icon})=><Link key={to} to={to as never} className={pathname===to?'selected':''} aria-current={pathname===to?'page':undefined} onClick={()=>setDrawerOpen(false)}><Icon size={18}/><span>{label}</span>{pathname===to&&<i/>}</Link>)}</div></details>)}</nav>
    <div className="profile"><span className="avatar">{(user?.displayName??accountEmail).slice(0,1).toUpperCase()}</span><div><b>{user?.displayName??'Chủ salon'}</b><small>{accountEmail}</small></div><Link to={"/settings" as never} className="logout-button" aria-label="Cài đặt tài khoản" title="Cài đặt tài khoản" onClick={()=>setDrawerOpen(false)}><Settings size={17}/></Link></div>
   </aside>
   <section className="main">
