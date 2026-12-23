@@ -1235,3 +1235,12 @@ body{color:#26352e}
  .assistant-fab{right:12px;bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){.salon-shortcuts>a,.sidebar,.sidebar nav a{transition:none}}
+
+.archive-toggle{display:inline-flex;align-items:center;gap:7px;color:#52665b;font-size:11px;white-space:nowrap}.archive-toggle input{accent-color:#1d5a49;width:16px;height:16px}
+.service-presets{display:grid;gap:14px}.service-preset-group{display:grid;gap:8px}.service-preset-group>b{font-size:11px;color:#315344;letter-spacing:.4px}.service-preset-group>div{display:flex;flex-wrap:wrap;gap:7px}
+.service-preset-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #d5c9a9;border-radius:999px;background:#f8f5eb;color:#315344;font:600 11px inherit;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.service-preset-chip small{font-size:9px;color:#8c7952}.service-preset-chip:hover{background:#efe6d1;border-color:#b49355;box-shadow:0 0 12px rgba(178,146,79,.12)}
+.archive-toggle input{margin:0}
+.report-presets{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#f3ead6;font-size:11px}
+.revenue-chart{background:rgba(249,247,239,.94)}
+@media(max-width:700px){.salon-welcome{flex-direction:row}.salon-welcome h2{font-size:27px}.salon-welcome p{max-width:230px}.service-preset-chip{font-size:10px;padding:7px 9px}.archive-toggle{white-space:normal}}
