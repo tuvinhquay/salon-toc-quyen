@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useOwnerContext } from '../auth/OwnerContext'
+import { AppearanceSettings } from './AppearanceSettings'
 import { archiveCustomerGroup, listCustomerGroups, saveCustomerGroup } from '../db/repositories'
 import type { CustomerGroup } from '../db/types'
 import { clearDemoData, getDemoDataCounts, seedDemoData, type DemoCounts } from '../db/demo-data'
