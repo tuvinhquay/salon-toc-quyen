@@ -28,7 +28,7 @@ const defaults: Appearance = {
   brightness: 58,
   contrast: 108,
   saturation: 65,
-  sharpness: 2,
+  sharpness: 5,
   overlay: 78,
   font: 'Inter',
   fontSize: 14,
@@ -68,7 +68,7 @@ function applyAppearance(a: Appearance) {
   style.id = 'salon-live-appearance'
   style.textContent = `
     :root { --salon-gold:${a.accent}; --salon-gold-soft:${a.accent}; --salon-panel:rgba(${parseInt(a.panel.slice(1,3),16)},${parseInt(a.panel.slice(3,5),16)},${parseInt(a.panel.slice(5,7),16)},.94); --salon-text:${a.text}; --salon-muted:${a.muted}; --salon-border:color-mix(in srgb, ${a.border} 48%, transparent); }
-    .salon-video-background,.global-background-video { filter:brightness(${a.brightness/100}) contrast(${a.contrast/100}) saturate(${a.saturation/100}) blur(${a.sharpness}px)!important; }
+    .salon-video-background,.global-background-video { filter:brightness(${a.brightness/100}) contrast(${a.contrast/100}) saturate(${a.saturation/100}) blur(${5-a.sharpness}px)!important; }
     .salon-video-tint,.global-background-overlay { background:rgba(18,12,24,${a.overlay/100})!important; backdrop-filter:blur(1px)!important; }
     .work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel { background:color-mix(in srgb, ${a.panel} 94%, transparent)!important; border-color:color-mix(in srgb, ${a.border} 48%, transparent)!important; }
     .primary-button,.salon-period-tabs button.active,.assistant-send-button { background:linear-gradient(135deg,${a.accent},${a.border})!important; border-color:${a.accent}!important; color:#17121b!important; }
@@ -108,7 +108,7 @@ export function AppearanceSettings() {
        <label>Độ sáng <b>{value.brightness}%</b><input type="range" min="20" max="150" value={value.brightness} onChange={e=>patch({brightness:Number(e.target.value)})}/></label>
        <label>Tương phản <b>{value.contrast}%</b><input type="range" min="50" max="180" value={value.contrast} onChange={e=>patch({contrast:Number(e.target.value)})}/></label>
        <label>Độ bão hòa màu <b>{value.saturation}%</b><input type="range" min="0" max="180" value={value.saturation} onChange={e=>patch({saturation:Number(e.target.value)})}/></label>
-       <label>Độ nét <b>{value.sharpness===0?'Rõ nhất':value.sharpness.toFixed(1)+' px mờ'}</b><input type="range" min="0" max="5" step=".5" value={value.sharpness} onChange={e=>patch({sharpness:Number(e.target.value)})}/></label>
+       <label>Độ nét <b>{value.sharpness.toFixed(1)+'/5 · càng cao càng nét'}</b><input type="range" min="0" max="5" step=".5" value={value.sharpness} onChange={e=>patch({sharpness:Number(e.target.value)})}/></label>
        <label className="appearance-range-wide">Độ trong suốt lớp phủ <b>{100-value.overlay}% video nhìn xuyên qua</b><input type="range" min="25" max="95" value={value.overlay} onChange={e=>patch({overlay:Number(e.target.value)})}/></label>
       </div>
       <p className="record-note">Độ nét càng gần 0 px thì video càng rõ. Lớp phủ càng thấp thì video càng nhìn xuyên qua, nhưng cần giữ đủ tối để chữ dễ đọc.</p>
