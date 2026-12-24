@@ -398,3 +398,157 @@ html,body{background:#031c17;color:#f8f4e8}
  background:rgba(255,255,255,.98)!important;
  border-color:rgba(25,91,68,.32)!important;
 }
+
+
+/* Phase 59 — structured Emerald Glass navigation and dashboard */
+.sidebar{display:flex;flex-direction:column;gap:0}
+.sidebar-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.sidebar .brand{min-width:0;padding:0 7px 18px}
+.sidebar .brand>span:last-child{min-width:0}
+.sidebar .brand b{font-size:15px}
+.sidebar .brand small{font-size:9px;letter-spacing:1.35px}
+.sidebar .muted-label{flex:none;margin:2px 8px 10px;padding:0;color:rgba(230,201,143,.82);font-size:10px;letter-spacing:1.6px}
+.sidebar nav.desktop-nav{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:9px;overflow-y:auto;overflow-x:hidden;padding:3px 4px 14px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(230,201,143,.35) transparent}
+.nav-group{flex:none;margin:0;padding:7px;border:1px solid rgba(230,201,143,.15);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+.nav-group>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:4px 7px;list-style:none;cursor:pointer;color:#f2dfb8;font-size:11px;font-weight:750;letter-spacing:.45px}
+.nav-group>summary::-webkit-details-marker{display:none}
+.nav-group>summary:after{content:"⌄";color:var(--champagne);font-size:16px;line-height:1;transition:transform .2s}
+.nav-group:not([open])>summary:after{transform:rotate(-90deg)}
+.nav-group>summary span{margin-left:auto;min-width:21px;height:21px;display:grid;place-items:center;border:1px solid rgba(230,201,143,.22);border-radius:7px;background:rgba(230,201,143,.08);color:#e9d7ad;font-size:10px}
+.nav-group-links{display:grid;gap:4px;padding:5px 0 1px}
+.sidebar .nav-group-links a{display:flex;align-items:center;gap:11px;min-width:0;min-height:44px;height:auto;padding:8px 10px;border:1px solid transparent;border-radius:10px;color:rgba(244,242,228,.88);font-size:12px;font-weight:560;line-height:1.35;text-decoration:none}
+.sidebar .nav-group-links a svg{flex:none;width:18px;height:18px;color:#dfc184}
+.sidebar .nav-group-links a span{min-width:0;overflow-wrap:anywhere}
+.sidebar .nav-group-links a.selected{border-color:rgba(230,201,143,.4);background:linear-gradient(105deg,rgba(198,157,87,.2),rgba(20,103,80,.28));color:#fff1c9;box-shadow:inset 3px 0 0 var(--champagne),0 5px 14px rgba(0,0,0,.12)}
+.sidebar .nav-group-links a.selected svg{color:#f1d79e}
+.drawer-close{display:none;flex:none;width:36px;height:36px;place-items:center;border:1px solid rgba(230,201,143,.25);border-radius:10px;background:rgba(255,255,255,.07);color:#f6e7c4}
+.profile{flex:none;min-width:0;margin-top:8px;padding:13px 5px 0}
+.profile>div{min-width:0;overflow:hidden}
+.profile b,.profile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-drawer-backdrop{display:none}
+.premium-dashboard{width:100%;max-width:1240px;margin:0 auto;gap:20px}
+.salon-welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px;border:1px solid rgba(230,201,143,.36);border-radius:19px;background:linear-gradient(120deg,rgba(4,54,44,.88),rgba(7,78,61,.76)),radial-gradient(circle at 90% 10%,rgba(230,201,143,.17),transparent 40%);box-shadow:0 16px 38px rgba(0,14,11,.22),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(14px)}
+.salon-welcome .eyebrow,.salon-section-heading .eyebrow{display:block;color:#e5cc91;font-size:10px;font-weight:800;letter-spacing:1.55px;line-height:1.5}
+.salon-welcome h2{margin:7px 0 5px;color:#fff0c9;font:500 clamp(23px,3vw,30px)/1.2 Georgia,serif}
+.salon-welcome p{margin:0;color:rgba(248,242,224,.84);font-size:13px;line-height:1.6}
+.salon-welcome .subtle-button{flex:none;min-height:40px;padding:0 14px;border-color:rgba(230,201,143,.4);background:rgba(255,255,255,.1);color:#fff0c9;font-size:12px}
+.salon-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.salon-shortcuts>a{display:grid;grid-template-columns:34px minmax(0,1fr) 16px;align-items:center;gap:11px;min-width:0;min-height:91px;padding:14px;border:1px solid rgba(230,201,143,.32);border-radius:15px;background:linear-gradient(145deg,rgba(246,250,244,.96),rgba(222,237,226,.92));box-shadow:0 10px 24px rgba(0,16,12,.17),inset 0 1px 0 #fff; color:#173e32;text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.salon-shortcuts>a:hover{transform:translateY(-3px);border-color:rgba(230,201,143,.8);box-shadow:0 15px 28px rgba(0,16,12,.22),inset 0 1px 0 #fff}
+.salon-shortcuts>a>svg:first-child{width:27px;height:27px;padding:5px;box-sizing:content-box;border-radius:10px;background:linear-gradient(145deg,#0d604b,#07392f);color:#f1d79e;box-shadow:0 5px 12px rgba(4,48,37,.2)}
+.salon-shortcuts>a>svg:last-child{width:15px;height:15px;color:#94733d}
+.salon-shortcuts>a span{display:grid;gap:5px;min-width:0}
+.salon-shortcuts>a b{color:#153d31;font-size:13px;line-height:1.25}
+.salon-shortcuts>a small{color:#50695d;font-size:11px;line-height:1.35}
+.salon-finance-panel{display:grid;gap:17px;padding:21px;border:1px solid rgba(230,201,143,.34);border-radius:20px;background:linear-gradient(145deg,rgba(4,48,39,.91),rgba(4,34,30,.88));box-shadow:0 18px 42px rgba(0,12,9,.25),inset 0 1px 0 rgba(255,255,255,.09);backdrop-filter:blur(18px)}
+.salon-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.salon-section-heading h3{margin:5px 0 0;color:#fff0ca;font:500 23px/1.2 Georgia,serif}
+.salon-period-tabs{display:flex;align-items:center;gap:5px;padding:4px;border:1px solid rgba(230,201,143,.23);border-radius:11px;background:rgba(0,0,0,.16)}
+.salon-period-tabs button{min-height:34px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#e7dfc8;font:650 11px/1 inherit;cursor:pointer}
+.salon-period-tabs button.active{border-color:rgba(230,201,143,.48);background:linear-gradient(145deg,#e7cd96,#b99150);color:#17392e;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.salon-period-caption{margin:-9px 0 0;color:rgba(235,235,218,.75);font-size:11px;line-height:1.5}
+.salon-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.salon-kpi{display:grid;align-content:start;gap:8px;min-width:0;min-height:118px;padding:15px;border:1px solid rgba(230,201,143,.26);border-radius:15px;background:linear-gradient(145deg,rgba(245,249,242,.97),rgba(220,235,224,.94));box-shadow:0 9px 20px rgba(0,12,9,.16),inset 0 1px 0 #fff;color:#173b30}
+.salon-kpi.primary{border-color:rgba(230,201,143,.78);background:linear-gradient(145deg,#fff6df,#e9d6a9)}
+.salon-kpi>span{display:flex;align-items:center;gap:6px;color:#426052;font-size:10px;font-weight:850;letter-spacing:.45px;line-height:1.35}
+.salon-kpi>span svg{width:16px;height:16px;flex:none;color:#99743a}
+.salon-kpi strong{display:block;overflow-wrap:anywhere;color:#123d30;font-size:clamp(17px,2vw,23px);font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums}
+.salon-kpi small{color:#52695d;font-size:10px;line-height:1.45}
+.salon-charts-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.85fr);gap:13px;align-items:stretch}
+.salon-chart-card{min-width:0;padding:17px;border:1px solid rgba(230,201,143,.27);border-radius:16px;background:linear-gradient(145deg,rgba(247,250,244,.97),rgba(224,238,226,.94));box-shadow:0 12px 24px rgba(0,12,9,.18),inset 0 1px 0 #fff;color:#173b30}
+.salon-chart-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-height:42px}
+.salon-chart-title>div{display:grid;gap:5px;min-width:0}
+.salon-chart-title b{color:#173e31;font-size:14px;line-height:1.35}
+.salon-chart-title small{color:#607469;font-size:11px;line-height:1.4}
+.chart-legend{display:flex;align-items:center;gap:6px;flex:none;color:#496357;font-size:10px;white-space:nowrap}
+.chart-legend i,.salon-pie-legend i{width:9px;height:9px;border-radius:3px;background:#167a60;box-shadow:0 2px 5px rgba(0,0,0,.18)}
+.chart-legend i.expense-dot{background:#bd7650}
+.salon-bar-chart{display:flex;align-items:stretch;justify-content:space-around;gap:7px;min-height:188px;padding:13px 2px 0;border-bottom:1px solid rgba(20,75,56,.17);background:repeating-linear-gradient(to bottom,transparent 0,transparent 43px,rgba(27,82,62,.07) 44px)}
+.salon-bar-slot{display:flex;flex:1 1 0;min-width:0;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
+.salon-bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;width:100%;height:143px;min-height:143px;border-bottom:1px solid rgba(20,75,56,.22)}
+.salon-bars>span{position:relative;display:block;width:min(32%,18px);min-height:0;border-radius:5px 5px 1px 1px;transform:skewY(-3deg);transform-origin:bottom;box-shadow:3px 4px 0 rgba(10,47,37,.16),0 5px 9px rgba(0,0,0,.12);transition:height .25s ease}
+.salon-bars>.income-bar{background:linear-gradient(90deg,#0d654f 0%,#27a17b 58%,#7bc8a2 100%)}
+.salon-bars>.expense-bar{background:linear-gradient(90deg,#a94f48 0%,#d88468 58%,#f0b18a 100%)}
+.salon-bar-slot>small{color:#536b5e;font-size:10px;font-weight:650;white-space:nowrap}
+.salon-pie-layout{display:flex;align-items:center;gap:17px;min-height:176px;padding-top:8px}
+.salon-donut{position:relative;display:grid;place-items:center;width:144px;height:144px;flex:none;border-radius:50%;box-shadow:0 10px 22px rgba(0,0,0,.18),inset 0 0 0 1px rgba(255,255,255,.7)}
+.salon-donut:before{content:"";position:absolute;inset:19%;border:1px solid rgba(20,70,52,.1);border-radius:50%;background:linear-gradient(145deg,#f8fbf5,#dce9dc);box-shadow:inset 0 4px 9px rgba(0,0,0,.1),0 2px 5px rgba(255,255,255,.7)}
+.salon-donut>div{position:relative;z-index:1;display:grid;gap:4px;text-align:center;max-width:90%;min-width:0}
+.salon-donut b{overflow-wrap:anywhere;color:#173d30;font-size:12px;line-height:1.25}
+.salon-donut small{color:#5b7064;font-size:10px}
+.salon-pie-legend{display:grid;gap:9px;min-width:0;flex:1}
+.salon-pie-legend>div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:7px;min-width:0;color:#496256;font-size:10px}
+.salon-pie-legend>div span{overflow-wrap:anywhere}
+.salon-pie-legend>div b{color:#173d30;font-size:10px;font-variant-numeric:tabular-nums}
+.salon-pie-legend>small{color:#63766b;font-size:11px;line-height:1.5}
+.salon-finance-note{margin:0;padding:11px 13px;border-left:3px solid #c19a56;border-radius:0 9px 9px 0;background:rgba(238,224,188,.12);color:rgba(244,237,215,.86);font-size:11px;line-height:1.65}
+.salon-more-link{justify-self:start;color:#f0d69d;font-size:12px;font-weight:750;text-decoration:none}
+.salon-more-link:hover{text-decoration:underline}
+.salon-bottom-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.salon-bottom-summary article{display:flex;align-items:center;gap:12px;min-width:0;padding:15px;border:1px solid rgba(230,201,143,.32);border-radius:15px;background:linear-gradient(145deg,rgba(246,250,244,.96),rgba(221,236,224,.93));box-shadow:0 10px 23px rgba(0,12,9,.17),inset 0 1px 0 #fff;color:#173b30}
+.salon-bottom-summary article>svg{width:24px;height:24px;flex:none;color:#99743a}
+.salon-bottom-summary article>span{display:grid;gap:5px;min-width:0;flex:1}
+.salon-bottom-summary article small{color:#526b5e;font-size:9px;font-weight:800;letter-spacing:.5px;line-height:1.4}
+.salon-bottom-summary article b{color:#153e31;font-size:19px;line-height:1.2}
+.salon-bottom-summary article a{flex:none;color:#805e2d;font-size:11px;font-weight:800;text-decoration:none}
+.salon-bottom-summary .salon-ena-card b{font-size:13px;line-height:1.4}
+@media(max-width:1100px){.salon-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.salon-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.salon-charts-grid{grid-template-columns:1fr}}
+@media(max-width:700px){
+ .sidebar{gap:0}
+ .sidebar-topline{padding-bottom:13px}
+ .sidebar .brand{padding:0 4px}
+ .sidebar .muted-label{display:block;margin:12px 8px 8px}
+ .sidebar nav.desktop-nav{display:flex!important;flex:1 1 auto;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;padding:2px 2px 14px}
+ .nav-group{margin:0 0 7px!important;padding:6px}
+ .nav-group>summary{min-height:42px;font-size:12px}
+ .nav-group-links{max-height:none!important;overflow:visible!important}
+ .sidebar .nav-group-links a{min-height:46px;font-size:13px;padding:10px}
+ .profile{display:flex;margin-top:8px}
+ .drawer-close{display:grid}
+ .nav-drawer-backdrop{display:block;position:fixed;inset:0;z-index:55;border:0;background:rgba(0,12,9,.58);backdrop-filter:blur(3px)}
+ .salon-welcome{padding:17px;align-items:flex-start}
+ .salon-welcome h2{font-size:23px}
+ .salon-welcome p{font-size:12px}
+ .salon-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .salon-shortcuts>a{grid-template-columns:28px minmax(0,1fr);min-height:86px;padding:11px 10px;gap:8px}
+ .salon-shortcuts>a>svg:last-child{display:none}
+ .salon-shortcuts>a b{font-size:12px}
+ .salon-shortcuts>a small{font-size:10px}
+ .salon-finance-panel{padding:16px 12px;gap:14px}
+ .salon-section-heading{align-items:flex-start;flex-direction:column;gap:11px}
+ .salon-section-heading h3{font-size:21px}
+ .salon-period-tabs{width:100%;justify-content:space-between}
+ .salon-period-tabs button{flex:1;padding:0 5px;font-size:11px}
+ .salon-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .salon-kpi{min-height:112px;padding:12px 10px}
+ .salon-kpi>span{font-size:9px}
+ .salon-kpi strong{font-size:clamp(15px,4.2vw,19px)}
+ .salon-kpi small{font-size:10px}
+ .salon-chart-card{padding:14px 11px}
+ .salon-chart-title{flex-wrap:wrap}
+ .salon-bar-chart{min-height:168px;gap:3px}
+ .salon-bars{height:124px;min-height:124px}
+ .salon-bars>span{width:min(36%,15px)}
+ .salon-bar-slot>small{font-size:9px}
+ .salon-pie-layout{align-items:center;gap:12px}
+ .salon-donut{width:116px;height:116px}
+ .salon-donut:before{inset:18%}
+ .salon-pie-legend{gap:7px}
+ .salon-pie-legend>div{font-size:10px}
+ .salon-finance-note{font-size:10px}
+ .salon-bottom-summary{grid-template-columns:1fr;gap:9px}
+ .salon-bottom-summary article{padding:13px}
+ .salon-bottom-summary article small{font-size:10px}
+}
+@media(max-width:380px){
+ .salon-welcome{flex-direction:column}
+ .salon-shortcuts>a{grid-template-columns:25px minmax(0,1fr)}
+ .salon-shortcuts>a b{font-size:11px}
+ .salon-kpi{padding:10px 8px}
+ .salon-kpi>span{font-size:8px}
+ .salon-kpi strong{font-size:14px}
+ .salon-pie-layout{flex-direction:column}
+ .salon-donut{width:126px;height:126px}
+ .salon-pie-legend{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.salon-shortcuts>a,.salon-bars>span,.nav-group>summary:after{transition:none}}
