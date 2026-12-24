@@ -350,3 +350,51 @@ html,body{background:#031c17;color:#f8f4e8}
  .salon-kpi strong{font-size:13px!important}
  .header-actions .offline{display:none}
 }
+
+
+/* Emerald Glass readability recovery — form labels, hints and placeholder text */
+.field{color:#244b3d;font-size:11px;font-weight:650}
+.field-help,.field-hint,.form-hint,.input-hint,.helper-text,.form-text,.field-note,
+.field small,.work-form small,.custom-fields-editor small{
+ color:#3f5f52!important;
+ opacity:1!important;
+ font-size:11px;
+ line-height:1.65;
+}
+.field-help{
+ display:block;
+ margin:8px 0 2px;
+ padding:8px 10px;
+ border:1px solid rgba(25,91,68,.18);
+ border-left:3px solid #b58a45;
+ border-radius:7px;
+ background:rgba(224,238,228,.92);
+ color:#294f40!important;
+ font-weight:550;
+}
+.field input,.field select,.field textarea,.list-heading input,.custom-field-row input,
+.assistant-composer textarea{
+ color:#163b30!important;
+ caret-color:#0b6a4d;
+}
+.field input::placeholder,.field textarea::placeholder,.list-heading input::placeholder,
+.custom-field-row input::placeholder,.assistant-composer textarea::placeholder{
+ color:#526c60!important;
+ opacity:1!important;
+}
+.field input:disabled,.field select:disabled,.field textarea:disabled{
+ color:#53695e!important;
+ opacity:1!important;
+}
+.assistant-section-title{color:#3f5d50!important}
+.report-presets{color:#405e51!important}
+.report-presets .subtle-button{color:#244b3d!important}
+.custom-fields-editor{
+ background:rgba(232,241,232,.92);
+ border-color:rgba(25,91,68,.30);
+ color:#294f40;
+}
+.custom-field-row input{
+ background:rgba(255,255,255,.98)!important;
+ border-color:rgba(25,91,68,.32)!important;
+}
