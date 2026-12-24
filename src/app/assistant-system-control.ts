@@ -11,7 +11,7 @@ function changeNumber(current: number, prompt: string, increase: boolean, min: n
 /** Allow-listed in-app controller. It never opens salon tables or writes business records. */
 export function executeEnaSystemControl(prompt: string): string | null {
   const q = normalize(prompt)
-  const appearanceIntent = /(giao dien|mau sac|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
+  const appearanceIntent = /(giao dien|mau sac|bang mau|phong nen|nen phia sau|video nen|video phia sau|giang sinh|noel|vang.*do.*trang|do.*vang.*trang|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
   if (!appearanceIntent) return null
 
   const current = (() => {
@@ -20,7 +20,7 @@ export function executeEnaSystemControl(prompt: string): string | null {
   const patch: Partial<Appearance> = {}
   const setPreset = (preset: string, values: Partial<Appearance>) => Object.assign(patch, values, { preset })
 
-  if (/(vang.*do.*tim|do.*tim.*vang|vang do tim)/.test(q)) {
+  if (/(giang sinh|noel|vang.*do.*trang|do.*vang.*trang)/.test(q)) {\n    setPreset('christmas', { accent: '#e7bd62', panel: '#4a202b', text: '#fff8ed', muted: '#e6d7c9', border: '#c96b55', noteColor: '#fff8ed' })\n  } else if (/(vang.*do.*tim|do.*tim.*vang|vang do tim)/.test(q)) {
     setPreset('jewel', { accent: '#d5b477', panel: '#261b2b', text: '#f3e8df', muted: '#c9b9c4', border: '#b99ac4' })
   } else if (/(xanh ngoc|ngoc luc bao)/.test(q)) {
     setPreset('emerald', { accent: '#75d2b0', panel: '#17332d', text: '#e7f7ef', muted: '#b3d1c5', border: '#65b99a' })
@@ -63,7 +63,7 @@ export function executeEnaSystemControl(prompt: string): string | null {
   try {
     const saved = applyEnaAppearancePatch(patch)
     const changes: string[] = []
-    if (patch.preset) changes.push('bảng màu ' + (patch.preset === 'jewel' ? 'Vàng · Đỏ · Tím' : patch.preset))
+    if (patch.preset) changes.push('bảng màu ' + (patch.preset === 'jewel' ? 'Vàng · Đỏ · Tím' : patch.preset === 'christmas' ? 'Giáng sinh · Vàng · Đỏ · Trắng' : patch.preset))
     if (patch.sharpness !== undefined) changes.push('độ nét video nền ' + saved.sharpness.toFixed(1) + '/5')
     if (patch.brightness !== undefined) changes.push('độ sáng ' + saved.brightness + '%')
     if (patch.contrast !== undefined) changes.push('tương phản ' + saved.contrast + '%')
