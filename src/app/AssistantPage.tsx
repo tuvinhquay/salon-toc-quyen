@@ -20,6 +20,7 @@ import { answerAssistantRuntimeQuestion } from './assistant-runtime'
 import { buildOwnerAssistantContext } from './assistant-context'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
+import { executeEnaSystemControl } from './assistant-system-control'
 
 type Message = { id: string; role: 'assistant' | 'user'; content: string; source?: 'local' | 'gemini'; createdAt?: string }
 
@@ -191,6 +192,11 @@ export function AssistantPage() {
     setBusyLabel('Em đang xử lý yêu cầu…')
     try {
       const normalizedPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+      const systemControlAnswer = executeEnaSystemControl(prompt)
+      if (systemControlAnswer) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
+        return
+      }
       const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
       if (runtimeAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
