@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { executeEnaSystemControl } from '../src/app/assistant-system-control'
+
+const values = new Map<string, string>()
+const fakeStyle = { id: '', textContent: '' }
+const fakeDocument = {
+  getElementById: () => null,
+  createElement: () => ({ ...fakeStyle }),
+  head: { appendChild: vi.fn() },
+}
+const fakeWindow = { dispatchEvent: vi.fn() }
+
+afterEach(() => {
+  values.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('ENA system appearance control', () => {
+  it('understands the background video sharpness request and stores appearance only', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('Em giúp anh tăng độ rõ nét video phía sâu nha mờ quá')
+    expect(answer).toContain('độ nét video nền')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').sharpness).toBe(5)
+    expect(values.size).toBe(1)
+  })
+
+  it('applies the requested gold-red-purple palette', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('ENA đổi giao diện sang vàng đỏ tím')
+    expect(answer).toContain('Vàng · Đỏ · Tím')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').preset).toBe('jewel')
+  })
+
+  it('does not claim source-code changes were completed', () => {
+    const answer = executeEnaSystemControl('Đổi tên tính năng quản lý kho và thêm icon 3D')
+    expect(answer).toContain('chưa tự sửa')
+  })
+
+  it('ignores unrelated questions', () => {
+    expect(executeEnaSystemControl('Hôm nay tiệm doanh thu bao nhiêu?')).toBeNull()
+  })
+})
