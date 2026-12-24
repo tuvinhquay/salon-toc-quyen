@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, RotateCcw, Palette, Video, Type } from 'lucide-react'
 
-type Appearance = {
+export type Appearance = {
   preset: string
   accent: string
   panel: string
@@ -80,6 +80,34 @@ function applyAppearance(a: Appearance) {
   `
   document.head.appendChild(style)
 }
+
+/** Apply a validated ENA appearance change without touching salon business data. */
+export function applyEnaAppearancePatch(patch: Partial<Appearance>): Appearance {
+  const current = readSaved()
+  const next: Appearance = { ...current, ...patch }
+  const hex = /^#[0-9a-f]{6}$/i
+  for (const key of ['accent', 'panel', 'text', 'muted', 'border', 'noteColor'] as const) {
+    if (patch[key] !== undefined && !hex.test(String(patch[key]))) throw new Error('Màu giao diện không hợp lệ.')
+  }
+  const ranges: Record<string, [number, number]> = {
+    brightness: [20, 150], contrast: [50, 180], saturation: [0, 180],
+    sharpness: [0, 5], overlay: [25, 95], fontSize: [11, 20], fontWeight: [400, 700],
+  }
+  for (const [key, [min, max]] of Object.entries(ranges)) {
+    const candidate = (next as unknown as Record<string, unknown>)[key]
+    if (typeof candidate !== 'number' || !Number.isFinite(candidate) || candidate < min || candidate > max) {
+      throw new Error('Thông số giao diện nằm ngoài giới hạn an toàn: ' + key)
+    }
+  }
+  if (![400, 500, 600, 700].includes(next.fontWeight)) throw new Error('Độ đậm chữ chưa được hỗ trợ.')
+  if (!['Inter', 'system-ui', 'Arial', 'Georgia', 'Trebuchet MS', 'Verdana'].includes(next.font)) throw new Error('Kiểu chữ chưa được hỗ trợ.')
+  try { localStorage.setItem('salon-appearance-v1', JSON.stringify(next)) }
+  catch { throw new Error('Không thể lưu cài đặt giao diện trên thiết bị này.') }
+  applyAppearance(next)
+  window.dispatchEvent(new CustomEvent('ena-appearance-updated', { detail: next }))
+  return next
+}
+
 export function AppearanceSettings() {
   const [value,setValue] = useState<Appearance>(readSaved)
   const [saved,setSaved] = useState(true)
@@ -88,6 +116,11 @@ export function AppearanceSettings() {
     applyAppearance(value)
     try { localStorage.setItem('salon-appearance-v1',JSON.stringify(value)); setSaved(true) } catch { setSaved(false) }
   },[value])
+  useEffect(() => {
+    const syncFromEna = () => { setValue(readSaved()); setSaved(true) }
+    window.addEventListener('ena-appearance-updated', syncFromEna)
+    return () => window.removeEventListener('ena-appearance-updated', syncFromEna)
+  }, [])
   function patch(p: Partial<Appearance>) { setValue(v=>({...v,...p})); setSaved(false) }
   function choosePreset(p: typeof presets[number]) { patch({preset:p.id,accent:p.accent,panel:p.panel,text:p.text,muted:p.muted,border:p.border}) }
   function reset() { setValue(defaults); setSaved(true) }
