@@ -11,7 +11,7 @@ function changeNumber(current: number, prompt: string, increase: boolean, min: n
 /** Allow-listed in-app controller. It never opens salon tables or writes business records. */
 export function executeEnaSystemControl(prompt: string): string | null {
   const q = normalize(prompt)
-  const appearanceIntent = /(giao dien|mau sac|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien)/.test(q)
+  const appearanceIntent = /(giao dien|mau sac|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
   if (!appearanceIntent) return null
 
   const current = (() => {
