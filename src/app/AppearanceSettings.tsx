@@ -36,7 +36,7 @@ const defaults: Appearance = {
   noteColor: '#eadde0',
 }
 const presets = [
-  { id:'jewel', name:'Vàng · Đỏ · Tím', accent:'#d5b477', panel:'#261b2b', text:'#f3e8df', muted:'#c9b9c4', border:'#b99ac4' },
+  { id:'jewel', name:'Vàng · Đỏ · Tím', accent:'#d5b477', panel:'#261b2b', text:'#f3e8df', muted:'#c9b9c4', border:'#b99ac4' },\n  { id:'christmas', name:'Giáng sinh · Vàng · Đỏ · Trắng', accent:'#e7bd62', panel:'#4a202b', text:'#fff8ed', muted:'#e6d7c9', border:'#c96b55' },
   { id:'ocean', name:'Xanh đại dương', accent:'#66c5df', panel:'#142b3b', text:'#e7f5fb', muted:'#a9c5d4', border:'#579dbb' },
   { id:'emerald', name:'Xanh ngọc', accent:'#75d2b0', panel:'#17332d', text:'#e7f7ef', muted:'#b3d1c5', border:'#65b99a' },
   { id:'ruby', name:'Đỏ ruby', accent:'#ff9b9b', panel:'#351c29', text:'#fff0ef', muted:'#d8b7c0', border:'#c76a78' },
