@@ -20,7 +20,9 @@ export function executeEnaSystemControl(prompt: string): string | null {
   const patch: Partial<Appearance> = {}
   const setPreset = (preset: string, values: Partial<Appearance>) => Object.assign(patch, values, { preset })
 
-  if (/(giang sinh|noel|vang.*do.*trang|do.*vang.*trang)/.test(q)) {\n    setPreset('christmas', { accent: '#e7bd62', panel: '#4a202b', text: '#fff8ed', muted: '#e6d7c9', border: '#c96b55', noteColor: '#fff8ed' })\n  } else if (/(vang.*do.*tim|do.*tim.*vang|vang do tim)/.test(q)) {
+  if (/(giang sinh|noel|vang.*do.*trang|do.*vang.*trang)/.test(q)) {
+    setPreset('christmas', { accent: '#e7bd62', panel: '#4a202b', text: '#fff8ed', muted: '#e6d7c9', border: '#c96b55', noteColor: '#fff8ed' })
+  } else if (/(vang.*do.*tim|do.*tim.*vang|vang do tim)/.test(q)) {
     setPreset('jewel', { accent: '#d5b477', panel: '#261b2b', text: '#f3e8df', muted: '#c9b9c4', border: '#b99ac4' })
   } else if (/(xanh ngoc|ngoc luc bao)/.test(q)) {
     setPreset('emerald', { accent: '#75d2b0', panel: '#17332d', text: '#e7f7ef', muted: '#b3d1c5', border: '#65b99a' })
