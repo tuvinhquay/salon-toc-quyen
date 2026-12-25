@@ -44,8 +44,8 @@ export function answerFromGuide(question: string): string | null {
   if (/(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89|sinh vao luc nao|ngay sinh cua)/.test(q)) {
     return [
       '**Người phát triển ứng dụng TÓC QUYỀN**',
-      'Q-89 là người tạo và phát triển ứng dụng TÓC QUYỀN. Ứng dụng hỗ trợ salon quản lý lịch hẹn, khách hàng, dịch vụ, nhân viên, kho sản phẩm và vật tư, thu ngân, thu chi và báo cáo. ENA là trợ lý tích hợp để hướng dẫn cách dùng app, giải thích chức năng và hỗ trợ tra cứu theo quyền được cấp.',
-      'Thông tin ngày sinh và giờ sinh của Q-89 hiện chưa có trong hồ sơ giới thiệu. Em không tự đoán ngày hoặc giờ sinh; nếu chủ phát triển cung cấp thông tin chính xác, nội dung này mới được cập nhật.',
+      'Q-89 là bí danh của người phát triển ứng dụng TÓC QUYỀN. Tên là Quay, sinh năm 1989, người Việt gốc Hoa, nơi sinh Bình Thuận. Đây là thông tin giới thiệu chỉ trả lời khi người dùng hỏi trực tiếp về người tạo ra ENA hoặc Q-89; em không tự đưa thông tin này ra khi chào hỏi hay trong các câu trả lời không liên quan.',
+      'Ứng dụng hỗ trợ salon quản lý lịch hẹn, khách hàng, dịch vụ, nhân viên, kho sản phẩm và vật tư, thu ngân, thu chi và báo cáo. ENA là trợ lý tích hợp để hướng dẫn cách dùng app, giải thích chức năng và hỗ trợ tra cứu theo quyền được cấp. Ngày, tháng và giờ sinh cụ thể không được cung cấp nên em không tự suy đoán.',
     ].join('\n')
   }
   const asksOverview = /(app lam duoc gi|ung dung lam gi|tinh nang|gioi thieu|huong dan|cach su dung app|su dung ung dung)/.test(q)
