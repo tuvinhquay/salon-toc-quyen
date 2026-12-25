@@ -1,6 +1,6 @@
 import type { ActorContext } from '../db/types'
-import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput } from '../db/schema'
-import { addPayment, closeCashSession, createExpense, createInvoice, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, openCashSession, refundPayment, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
+import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
+import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
@@ -12,6 +12,11 @@ export type EnaBusinessDraft =
   | { kind: 'cash-open'; input: CashSessionOpenInput; preview: string }
   | { kind: 'cash-close'; input: CashSessionCloseInput; preview: string }
   | { kind: 'expense'; input: ExpenseInput; preview: string }
+  | { kind: 'supplier'; input: SupplierInput; preview: string }
+  | { kind: 'purchase-order'; input: PurchaseOrderInput; preview: string }
+  | { kind: 'receive-order'; input: ReceivePurchaseOrderInput; preview: string }
+  | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string }
+  | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
 const vnd = (value: number) => value.toLocaleString('vi-VN') + ' ₫'
@@ -144,6 +149,95 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'refund', input, preview: 'Hoàn ' + vnd(amountVnd) + ' cho hóa đơn ' + invoice.invoiceNumber + ' · lý do: ' + input.reason }
   }
 
+  if (/(them|tao|luu) nha cung cap/.test(q)) {
+    const nameMatch = prompt.match(/(?:thêm|tạo|lưu) nhà cung cấp\\s+(.+?)(?=,?\\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\\s|[:=]|$)|$)/i)
+    if (!nameMatch || nameMatch[1].trim().length < 2) return null
+    const name = nameMatch[1].trim()
+    const suppliers = await listSuppliers(actor)
+    if (suppliers.some(row => normalize(row.name) === normalize(name))) return null
+    const phone = prompt.match(/(?:sđt|số điện thoại)\\s*[:=]?\\s*([+()\\d .-]{8,})/i)?.[1]?.trim() ?? ''
+    if (phone && phone.replace(/\\D/g, '').length < 9) return null
+    const email = prompt.match(/email\\s*[:=]?\\s*([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})/i)?.[1] ?? ''
+    const address = prompt.match(/địa chỉ\\s*[:=]?\\s*(.+?)(?=\\s+(?:ghi chú|ghi chu)|$)/i)?.[1]?.trim() ?? ''
+    const input: SupplierInput = { name, phone, email, address, notes: '' }
+    return { kind: 'supplier', input, preview: 'Thêm nhà cung cấp ' + name + (phone ? ' · ' + phone : '') + (address ? ' · ' + address : '') }
+  }
+
+  if (/(dat|tao|lap) don mua hang/.test(q)) {
+    const supplierMatch = prompt.match(/(?:từ nhà cung cấp|tu nha cung cap|nhà cung cấp|nha cung cap)\\s+(.+?)(?=\\s+(?:mã đơn|ma don|số đơn|so don)|$)/i)
+    const orderMatch = prompt.match(/(?:mã đơn|ma don|số đơn|so don)\\s*[:=]?\\s*([a-z0-9-]+)/i)
+    const productMatch = prompt.match(/(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)(?=\\s+(?:số lượng|so luong|nhập|nhap)\\s+)/i)
+    const quantityMatch = prompt.match(/(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)/i)
+    const costMatch = prompt.match(/(?:giá nhập|gia nhap|đơn giá|don gia|giá vốn|gia von)\\s*[:=]?\\s*([\\d.,]+)\\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
+    if (!supplierMatch || !orderMatch || !productMatch || !quantityMatch || !costMatch) return null
+    const suppliers = await listSuppliers(actor)
+    const supplierMatches = suppliers.filter(row => normalize(row.name) === normalize(supplierMatch[1]))
+    const products = await listProducts(actor)
+    const productMatches = products.filter(row => row.active && normalize(row.name) === normalize(productMatch[1]))
+    if (supplierMatches.length !== 1 || productMatches.length !== 1) return null
+    const quantity = Number(quantityMatch[1].replace(',', '.'))
+    const unitCostVnd = parseMoney('giá nhập ' + costMatch[1] + ' ' + (costMatch[2] ?? ''))
+    if (!Number.isFinite(quantity) || quantity <= 0 || unitCostVnd === null) return null
+    const orderNumber = orderMatch[1].trim()
+    if ((await listPurchaseOrders(actor)).some(row => row.orderNumber.toLocaleLowerCase('vi') === orderNumber.toLocaleLowerCase('vi'))) return null
+    const input: PurchaseOrderInput = { supplierId: supplierMatches[0].id, orderNumber, orderedAt: iso(now), expectedAt: null, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines: [{ productId: productMatches[0].id, quantity, unitCostVnd }] }
+    return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + ' · ' + productMatches[0].name + ' · ' + quantity + ' ' + productMatches[0].unit + ' × ' + vnd(unitCostVnd) + ' = ' + vnd(Math.round(quantity * unitCostVnd)) }
+  }
+
+  if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
+    const orderMatch = prompt.match(/(?:đơn|don)\\s+([a-z0-9-]+)/i)
+    const productMatch = prompt.match(/(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)(?=\\s+(?:số lượng|so luong))/i)
+    const quantityMatch = prompt.match(/(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)/i)
+    const lotMatch = prompt.match(/(?:mã lô|ma lo)\\s*[:=]?\\s*([a-z0-9-]+)/i)
+    if (!orderMatch || !productMatch || !quantityMatch) return null
+    const orders = await listPurchaseOrders(actor)
+    const order = orders.find(row => row.orderNumber.toLocaleLowerCase('vi') === orderMatch[1].toLocaleLowerCase('vi'))
+    if (!order || !['submitted', 'partially_received'].includes(order.status)) return null
+    const line = order.lines.find(row => normalize(row.productNameSnapshot) === normalize(productMatch[1]))
+    if (!line) return null
+    const quantity = Number(quantityMatch[1].replace(',', '.'))
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > line.quantity - line.receivedQuantity) return null
+    const products = await listProducts(actor)
+    const product = products.find(row => row.id === line.productId)
+    if (!product || (product.trackingMode === 'lot' && !lotMatch)) return null
+    const input: ReceivePurchaseOrderInput = { purchaseOrderId: order.id, lines: [{ productId: line.productId, quantity, lotCode: lotMatch?.[1] ?? '', expiresAt: null }] }
+    return { kind: 'receive-order', input, preview: 'Nhận hàng đơn ' + order.orderNumber + ' · ' + product.name + ' · ' + quantity + ' ' + product.unit + (lotMatch ? ' · mã lô ' + lotMatch[1] : '') + ' · giá vốn ' + vnd(line.unitCostVnd) }
+  }
+
+  if (/(thiet lap|tao|cap nhat) chinh sach thue/.test(q)) {
+    const nameMatch = prompt.match(/(?:chính sách thuế|chinh sach thue)\\s+(.+?)(?=\\s+(?:thuế suất|thue suat|mức thuế|muc thue|bao gồm|bao gom|chưa gồm|chua gom))/i)
+    const rateMatch = prompt.match(/(?:thuế suất|thue suat|mức thuế|muc thue)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)\\s*%/i)
+    const inclusive = /(?:đã gồm|da gom|bao gồm thuế|bao gom thue)/i.test(prompt) ? true : /(?:chưa gồm|chua gom|chưa bao gồm|chua bao gom)/i.test(prompt) ? false : null
+    if (!nameMatch || !rateMatch || inclusive === null) return null
+    const ratePercent = Number(rateMatch[1].replace(',', '.'))
+    if (!Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) return null
+    const name = nameMatch[1].trim()
+    const existing = await listTaxPolicies(actor)
+    if (existing.some(row => row.active && normalize(row.name) === normalize(name) && !row.effectiveTo)) return null
+    const input: TaxPolicyInput = { name, ratePercent, inclusive, effectiveFrom: iso(now), effectiveTo: null, active: true }
+    return { kind: 'tax-policy', input, preview: 'Thiết lập chính sách thuế ' + name + ' · ' + ratePercent + '% · ' + (inclusive ? 'giá đã bao gồm thuế' : 'giá chưa bao gồm thuế') + ' · hiệu lực từ hiện tại' }
+  }
+
+  if (/(thiet lap|tao|cap nhat) chinh sach hoa hong/.test(q)) {
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+?)(?=\\s+(?:hoa hồng|hoa hong))/i)
+    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\\s+(.+?)(?=\\s+(?:hoa hồng|hoa hong))/i)
+    const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:là|la|mức|muc)?\\s*(\\d+(?:[.,]\\d+)?)\\s*%/i)
+    const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:cố định|co dinh)\\s*([\\d.,]+)\\s*(?:đồng|dong|vnd)?/i)
+    if ((!employeeMatch && !serviceMatch) || (employeeMatch && serviceMatch)) return null
+    const employees = employeeMatch ? await listEmployees(actor) : []
+    const services = serviceMatch ? await listServices(actor) : []
+    const targets = employeeMatch ? employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(employeeMatch[1])) : services.filter(row => row.active && normalize(row.name) === normalize(serviceMatch![1]))
+    if (targets.length !== 1) return null
+    const mode = percentMatch ? 'percent' : fixedMatch ? 'fixed_vnd' : null
+    const value = percentMatch ? Number(percentMatch[1].replace(',', '.')) : fixedMatch ? Number(fixedMatch[1].replace(/[.,]/g, '')) : NaN
+    if (!mode || !Number.isFinite(value) || value < 0 || (mode === 'percent' && value > 100) || (mode === 'fixed_vnd' && !Number.isInteger(value))) return null
+    const input: CommissionPolicyInput = { employeeId: employeeMatch ? targets[0].id : null, serviceId: serviceMatch ? targets[0].id : null, mode, value, effectiveFrom: iso(now), effectiveTo: null, active: true }
+    const existing = await listCommissionPolicies(actor)
+    const duplicate = existing.some(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
+    if (duplicate) return null
+    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + (employeeMatch ? 'cho ' + targets[0].fullName : 'cho dịch vụ ' + targets[0].name) + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
+  }
+
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
     const amountVnd = parseMoney(prompt)
     const categoryMatch = prompt.match(/(?:khoản chi|khoan chi|chi phí|chi phi)\s+(.+?)(?=\s+(?:số tiền|so tien|giá trị|gia tri|\d[\d.,]*\s*(?:đồng|dong|vnd|k|nghìn|ngàn|triệu)))/i)
@@ -230,6 +324,37 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await listCashSessions(actor)).find(row => row.id === saved.id)
     if (!verified || verified.status !== 'closed') throw new Error('Đã gửi đóng ca nhưng chưa xác minh lại được ca thu ngân.')
     return 'Đã đóng ca thu ngân. Tiền dự kiến: ' + vnd(verified.expectedCashVnd ?? 0) + ' · tiền kiểm đếm: ' + vnd(verified.countedCashVnd ?? 0) + ' · chênh lệch: ' + vnd(verified.differenceVnd ?? 0) + '.'
+  }
+  if (draft.kind === 'supplier') {
+    const saved = await saveSupplier(actor, draft.input)
+    const verified = (await listSuppliers(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.name !== draft.input.name) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được nhà cung cấp.')
+    return 'Đã thêm nhà cung cấp ' + verified.name + '. Hồ sơ đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'purchase-order') {
+    const saved = await createPurchaseOrder(actor, draft.input)
+    const verified = (await listPurchaseOrders(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.totalAmountVnd !== saved.totalAmountVnd || verified.lines.length !== draft.input.lines.length) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được đơn mua hàng.')
+    return 'Đã tạo đơn mua hàng ' + verified.orderNumber + ' · ' + vnd(verified.totalAmountVnd) + '. Đơn chưa được xem là hàng đã nhập kho.'
+  }
+  if (draft.kind === 'receive-order') {
+    const saved = await receivePurchaseOrder(actor, draft.input)
+    const verified = (await listPurchaseOrders(actor)).find(row => row.id === saved?.id)
+    const received = draft.input.lines.every(receivedLine => verified?.lines.some(line => line.productId === receivedLine.productId && line.receivedQuantity >= receivedLine.quantity))
+    if (!verified || !received) throw new Error('Đã gửi nhận hàng nhưng chưa xác minh lại được số lượng tồn.')
+    return 'Đã nhận hàng cho đơn ' + verified.orderNumber + '. Tồn kho và lô hàng đã được cập nhật, đơn hiện ở trạng thái ' + verified.status + '.'
+  }
+  if (draft.kind === 'tax-policy') {
+    const saved = await saveTaxPolicy(actor, draft.input)
+    const verified = (await listTaxPolicies(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.ratePercent !== draft.input.ratePercent || verified.inclusive !== draft.input.inclusive) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được chính sách thuế.')
+    return 'Đã lưu chính sách thuế ' + verified.name + ' · ' + verified.ratePercent + '%. Chính sách đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'commission-policy') {
+    const saved = await saveCommissionPolicy(actor, draft.input)
+    const verified = (await listCommissionPolicies(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.value !== draft.input.value || verified.mode !== draft.input.mode) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được chính sách hoa hồng.')
+    return 'Đã lưu chính sách hoa hồng ' + (verified.mode === 'percent' ? verified.value + '%' : vnd(verified.value)) + '. Chính sách đã được đọc lại để xác minh.'
   }
   const saved = await createExpense(actor, draft.input)
   const verified = (await (await import('../db/repositories')).listExpenses(actor)).find(row => row.id === saved.id)
