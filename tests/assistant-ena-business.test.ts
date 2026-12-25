@@ -9,7 +9,7 @@ vi.mock('../src/db/repositories', () => ({
   listInvoices: vi.fn(async () => []),
   listPayments: vi.fn(async () => []),
   listRefunds: vi.fn(async () => []),
-  listShifts: vi.fn(async () => []),
+  listShifts: vi.fn(async () => [{ id: 'shift-minh', employeeId: 'employee-minh', startAt: '2026-12-26T03:00:00.000Z', endAt: '2026-12-26T11:00:00.000Z', status: 'scheduled', notes: '' }]),
   listProducts: vi.fn(async () => [
     { id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple', salePriceVnd: 120000 },
     { id: 'product-dye', name: 'Thuốc nhuộm', unit: 'tuýp', active: true, trackingMode: 'simple' },
@@ -64,6 +64,14 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.fullName).toBe('Nguyễn Văn An')
     expect(draft.input.role).toBe('stylist')
     expect(draft.input.phone).toBe('0901234567')
+  })
+
+  it('cancels only an exact scheduled shift for the named employee', async () => {
+    const draft = await parseEnaBusinessDraft('Hủy ca làm cho nhân viên Trần Minh ngày 26/12 từ 10:00 đến 18:00', actor, now)
+    expect(draft?.kind).toBe('shift')
+    if (draft?.kind !== 'shift') throw new Error('Expected shift cancellation draft')
+    expect(draft.key).toBe('shift-minh')
+    expect(draft.input.status).toBe('cancelled')
   })
 
   it('updates an exact employee record and preserves its identity', async () => {
