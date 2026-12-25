@@ -121,6 +121,15 @@ describe('ENA validated business drafts', () => {
     expect(await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp ABC sản phẩm dầu gội số lượng 10 mã đơn PO-01', actor, now)).toBeNull()
   })
 
+  it('previews cancellation of an exact partially received purchase order and preserves received stock', async () => {
+    const draft = await parseEnaBusinessDraft('Hủy đơn mua hàng PO-RECV-01', actor, now)
+    expect(draft?.kind).toBe('cancel-purchase-order')
+    if (draft?.kind !== 'cancel-purchase-order') throw new Error('Expected cancellation draft')
+    expect(draft.orderNumber).toBe('PO-RECV-01')
+    expect(draft.receivedQuantity).toBe(2)
+    expect(draft.preview).toContain('giữ nguyên 2 đơn vị hàng đã nhận')
+  })
+
   it('creates a multi-product receiving draft and requires lot codes for lot-tracked products', async () => {
     const draft = await parseEnaBusinessDraft('Nhận hàng theo đơn PO-RECV-01; sản phẩm Dầu gội số lượng 3; sản phẩm Thuốc nhuộm số lượng 2; sản phẩm Thuốc uốn số lượng 1 mã lô LOT-UV-01', actor, now)
     expect(draft?.kind).toBe('receive-order')
