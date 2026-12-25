@@ -3,7 +3,7 @@ import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, Invoice
 import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
 
 export type EnaBusinessDraft =
-  | { kind: 'employee'; input: EmployeeInput; preview: string }
+  | { kind: 'employee'; input: EmployeeInput; preview: string; key?: string }
   | { kind: 'appointment'; input: AppointmentInput; preview: string }
   | { kind: 'appointment-status'; appointmentId: string; nextStatus: AppointmentStatus; preview: string }
   | { kind: 'shift'; input: ShiftInput; preview: string }
@@ -57,17 +57,29 @@ function parseMoney(prompt: string): number | null {
 /** Parse only complete, explicit employee, appointment and expense requests. */
 export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext, now = new Date()): Promise<EnaBusinessDraft | null> {
   const q = normalize(prompt)
-  if (/(them|tao|tuyen|cap nhat) nhan vien/.test(q)) {
-    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật)\s+(?:mới\s+)?nhân viên\s+(.+?)(?=,?\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\s|[:=]|$)|$)/i)
-    const role = /thợ chính|stylist/i.test(prompt) ? 'stylist' : /thợ phụ|phụ tá|assistant/i.test(prompt) ? 'assistant' : /thu ngân|cashier/i.test(prompt) ? 'cashier' : /quản lý|manager/i.test(prompt) ? 'manager' : null
-    if (!nameMatch || nameMatch[1].trim().length < 2 || !role) return null
-    const phone = prompt.match(/(?:sđt|số điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)?.[1]?.trim() ?? ''
-    if (phone && phone.replace(/\D/g, '').length < 9) return null
-    const email = prompt.match(/email\s*[:=]?\s*([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)?.[1] ?? ''
+  if (/(them|tao|tuyen|cap nhat|sua|ngung) nhan vien/.test(q)) {
+    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\\s+(?:mới\\s+)?nhân viên\\s+(.+?)(?=,?\\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\\s|[:=]|$)|$)/i)
+    if (!nameMatch || nameMatch[1].trim().length < 2) return null
     const existingEmployees = await listEmployees(actor)
-    if (existingEmployees.some(row => normalize(row.fullName) === normalize(nameMatch[1]) || (phone && (row.phone ?? '').replace(/\D/g, '') === phone.replace(/\D/g, '')))) return null
-    const input: EmployeeInput = { fullName: nameMatch[1].trim(), phone, email, role, status: 'active', joinedAt: iso(now), notes: '' }
-    return { kind: 'employee', input, preview: 'Thêm nhân viên ' + input.fullName + ' · vai trò ' + input.role + (phone ? ' · ' + phone : '') }
+    const existingMatches = existingEmployees.filter(row => normalize(row.fullName) === normalize(nameMatch[1]))
+    const updating = /(cap nhat|sua|ngung)/.test(q)
+    if ((updating && existingMatches.length !== 1) || (!updating && existingMatches.length > 0)) return null
+    const old = existingMatches[0]
+    const role = /thợ chính|stylist/i.test(prompt) ? 'stylist' : /thợ phụ|phụ tá|assistant/i.test(prompt) ? 'assistant' : /thu ngân|cashier/i.test(prompt) ? 'cashier' : /quản lý|manager/i.test(prompt) ? 'manager' : null
+    const nextRole = role ?? old?.role ?? null
+    if (!nextRole) return null
+    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\\s*[:=]?\\s*([+()\\d .-]{8,})/i)
+    const phone = phoneMatch?.[1].trim() ?? old?.phone ?? ''
+    if (phoneMatch && phone.replace(/\\D/g, '').length < 9) return null
+    const emailMatch = prompt.match(/email\\s*[:=]?\\s*([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})/i)
+    const email = emailMatch?.[1] ?? old?.email ?? ''
+    if (phone) {
+      const digits = phone.replace(/\\D/g, '')
+      if (existingEmployees.some(row => row.id !== old?.id && digits.length >= 9 && (row.phone ?? '').replace(/\\D/g, '') === digits)) return null
+    }
+    const status = /ngung|nghi viec|tam nghi/.test(q) ? 'inactive' : /kich hoat|hoat dong lai/.test(q) ? 'active' : old?.status ?? 'active'
+    const input: EmployeeInput = { fullName: old?.fullName ?? nameMatch[1].trim(), phone, email, role: nextRole, status, joinedAt: old?.joinedAt ?? iso(now), notes: old?.notes ?? '' }
+    return { kind: 'employee', input, key: old?.id, preview: (old ? 'Cập nhật' : 'Thêm') + ' nhân viên ' + input.fullName + ' · vai trò ' + input.role + (status === 'inactive' ? ' · ngừng hoạt động' : '') + (phone ? ' · ' + phone : '') }
   }
 
   if (/(xep|tao|phan) ca/.test(q)) {
@@ -402,10 +414,10 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
 
 export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBusinessDraft) {
   if (draft.kind === 'employee') {
-    const saved = await saveEmployee(actor, draft.input)
+    const saved = await saveEmployee(actor, draft.input, draft.key)
     const verified = (await (await import('../db/repositories')).listEmployees(actor)).find(row => row.id === saved.id)
     if (!verified || verified.fullName !== draft.input.fullName) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được hồ sơ nhân viên.')
-    return 'Đã thêm nhân viên ' + verified.fullName + ' vào danh sách. Vai trò: ' + verified.role + '. Đã đọc lại hồ sơ để xác minh.'
+    return (draft.key ? 'Đã cập nhật nhân viên ' : 'Đã thêm nhân viên ') + verified.fullName + ' vào danh sách. Vai trò: ' + verified.role + '. Trạng thái: ' + verified.status + '. Đã đọc lại hồ sơ để xác minh.'
   }
   if (draft.kind === 'appointment-status') {
     const saved = await changeAppointmentStatus(actor, draft.appointmentId, draft.nextStatus)
