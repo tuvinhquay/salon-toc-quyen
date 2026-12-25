@@ -125,10 +125,11 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const tail = prompt.slice(customerMatch.index + customerMatch[0].length).replace(/^[\s;,:-]+/, '')
     const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
     if (!segments.length || segments.length > 200) return null
-    const linePattern = /^(dịch vụ|dich vu|sản phẩm|san pham)\s+(.+?)(?:\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?))?$/i
+    const linePattern = /^(dịch vụ|dich vu|sản phẩm|san pham)\s+(.+?)(?:\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?))?(?:\s+(?:nhân viên|nhan vien)\s+(.+?))?(?:\s+(?:chiết khấu|chiet khau|giảm giá|giam gia)\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd))?(?:\s+(?:vật tư|vat tu)\s+(.+?)\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?))?$/i
     const parsedLines = segments.map(segment => segment.match(linePattern))
     if (parsedLines.some(line => !line)) return null
     const services = await listServices(actor)
+    const employees = await listEmployees(actor)
     const products = await listProducts(actor)
     const lines: InvoiceInput['lines'] = []
     const references = new Set<string>()
@@ -137,19 +138,45 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
       const isService = /^(dịch vụ|dich vu)$/i.test(match[1])
       const quantity = match[3] ? Number(match[3].replace(',', '.')) : isService ? 1 : NaN
       if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000) return null
+      const discountMultiplier = /^(triệu|trieu)$/i.test(match[6] ?? '') ? 1_000_000 : /^(nghìn|nghin|ngàn|ngan|k)$/i.test(match[6] ?? '') ? 1000 : 1
+      const discountVnd = match[5] ? Math.round(Number(match[5].replace(/[.,]/g, '')) * discountMultiplier) : 0
+      if (!Number.isSafeInteger(discountVnd) || discountVnd < 0) return null
+      let employeeId: string | null = null
+      let consumptions: NonNullable<InvoiceInput['lines'][number]['consumptions']> = []
+      if (match[4]) {
+        if (!isService) return null
+        const employeeMatches = employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(match[4]))
+        if (employeeMatches.length !== 1) return null
+        employeeId = employeeMatches[0].id
+      }
+      if (match[7] || match[8]) {
+        if (!isService || !match[7] || !match[8]) return null
+        const materialMatches = products.filter(row => row.active && normalize(row.name) === normalize(match[7]))
+        const materialQuantity = Number(match[8].replace(',', '.'))
+        if (materialMatches.length !== 1 || !Number.isFinite(materialQuantity) || materialQuantity <= 0 || materialQuantity > 1_000_000) return null
+        const materialLots = await listInventoryLots(actor, materialMatches[0].id)
+        const materialAvailable = materialLots.filter(lot => lot.status === 'active' && (!lot.expiresAt || Date.parse(lot.expiresAt) > now.getTime())).reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+        if (materialAvailable < materialQuantity) return null
+        consumptions = [{ productId: materialMatches[0].id, quantity: materialQuantity }]
+      }
       if (isService) {
         const matches = services.filter(row => row.active && normalize(row.name) === normalize(match[2]))
         if (matches.length !== 1 || references.has('service:' + matches[0].id)) return null
+        const gross = Math.round(quantity * matches[0].priceVnd)
+        if (discountVnd > gross) return null
         references.add('service:' + matches[0].id)
-        lines.push({ lineType: 'service', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].priceVnd, discountVnd: 0, employeeId: null, consumptions: [] })
+        lines.push({ lineType: 'service', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].priceVnd, discountVnd, employeeId, consumptions })
       } else {
+        if (employeeId || consumptions.length) return null
         const matches = products.filter(row => row.active && normalize(row.name) === normalize(match[2]))
         if (matches.length !== 1 || matches[0].salePriceVnd === undefined || references.has('product:' + matches[0].id)) return null
+        const gross = Math.round(quantity * matches[0].salePriceVnd)
+        if (discountVnd > gross) return null
         const lots = await listInventoryLots(actor, matches[0].id)
         const available = lots.filter(lot => lot.status === 'active' && (!lot.expiresAt || Date.parse(lot.expiresAt) > now.getTime())).reduce((sum, lot) => sum + lot.quantityRemaining, 0)
         if (available < quantity) return null
         references.add('product:' + matches[0].id)
-        lines.push({ lineType: 'product', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].salePriceVnd, discountVnd: 0, employeeId: null, consumptions: [] })
+        lines.push({ lineType: 'product', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].salePriceVnd, discountVnd, employeeId: null, consumptions: [] })
       }
     }
     const issuedAt = iso(now)
@@ -158,17 +185,22 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const rate = policy?.ratePercent ?? 0
     const inclusive = policy?.inclusive ?? false
     const subtotal = lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitPriceVnd), 0)
+    const discount = lines.reduce((sum, line) => sum + line.discountVnd, 0)
     const tax = lines.reduce((sum, line) => {
-      const base = Math.round(line.quantity * line.unitPriceVnd)
-      return sum + Math.round(inclusive ? base * rate / (100 + rate) : base * rate / 100)
+      const net = Math.round(line.quantity * line.unitPriceVnd) - line.discountVnd
+      return sum + Math.round(inclusive ? net * rate / (100 + rate) : net * rate / 100)
     }, 0)
-    const total = subtotal + (inclusive ? 0 : tax)
+    const total = subtotal - discount + (inclusive ? 0 : tax)
     if (!Number.isSafeInteger(total)) return null
     const customer = customerMatches[0]
     const invoiceNumber = 'ENA-' + now.getTime().toString(36).toUpperCase()
     const input: InvoiceInput = { invoiceNumber, customerId: customer.id, customerNameSnapshot: customer.fullName, customerPhoneSnapshot: customer.phone, issuedAt, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines }
-    const previewLines = lines.map(line => line.description + ' · ' + line.quantity + ' × ' + vnd(line.unitPriceVnd))
-    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + '\n' + previewLines.join('\n') + '\nTạm tính: ' + vnd(subtotal) + ' · thuế: ' + vnd(tax) + ' · tổng: ' + vnd(total) }
+    const previewLines = lines.map(line => {
+      const employee = line.employeeId ? employees.find(row => row.id === line.employeeId)?.fullName : null
+      const material = line.consumptions?.map(item => products.find(row => row.id === item.productId)?.name + ' × ' + item.quantity).join(', ')
+      return line.description + ' · ' + line.quantity + ' × ' + vnd(line.unitPriceVnd) + (line.discountVnd ? ' · giảm ' + vnd(line.discountVnd) : '') + (employee ? ' · nhân viên ' + employee : '') + (material ? ' · vật tư ' + material : '')
+    })
+    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + '\n' + previewLines.join('\n') + '\nTạm tính: ' + vnd(subtotal) + ' · giảm giá: ' + vnd(discount) + ' · thuế: ' + vnd(tax) + ' · tổng: ' + vnd(total) }
   }
 
   if (/(ghi nhan|nhan|thu) thanh toan/.test(q) && /hoa don/.test(q)) {
