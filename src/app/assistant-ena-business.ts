@@ -235,7 +235,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const existing = await listCommissionPolicies(actor)
     const duplicate = existing.some(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
     if (duplicate) return null
-    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + (employeeMatch ? 'cho ' + targets[0].fullName : 'cho dịch vụ ' + targets[0].name) + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
+    const targetName = employeeMatch ? employeeMatch[1].trim() : serviceMatch![1].trim()
+    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + (employeeMatch ? 'cho ' : 'cho dịch vụ ') + targetName + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
   }
 
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
