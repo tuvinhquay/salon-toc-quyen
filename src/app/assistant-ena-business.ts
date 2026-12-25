@@ -83,8 +83,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(huy|huy bo) ca lam/.test(q)) {
-    const employeeMatch = prompt.match(/(?:cho|của|cua) nhân viên\\s+(.+?)(?=\\s+(?:ngày|ngay))/i)
-    const rangeMatch = prompt.match(/(?:từ|tu)\\s*(\\d{1,2}:\\d{2})\\s*(?:đến|den)\\s*(\\d{1,2}:\\d{2})/i)
+    const employeeMatch = prompt.match(/(?:cho|của|cua) nhân viên\s+(.+?)(?=\s+(?:ngày|ngay))/i)
+    const rangeMatch = prompt.match(/(?:từ|tu)\s*(\d{1,2}:\d{2})\s*(?:đến|den)\s*(\d{1,2}:\d{2})/i)
     if (!employeeMatch || !rangeMatch) return null
     const startAt = parseVietnamDateTime(prompt, now, rangeMatch[1])
     const endAt = parseVietnamDateTime(prompt, now, rangeMatch[2])
