@@ -142,7 +142,7 @@ export function AssistantPage() {
   useLayoutEffect(() => {
     const node = chatRef.current
     if (!node) return
-    node.scrollTop = node.scrollHeight
+    node.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'auto' })
     clearEnaUnreadCount()
   }, [messages, busy])
 
