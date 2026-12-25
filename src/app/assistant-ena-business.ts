@@ -165,24 +165,40 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(dat|tao|lap) don mua hang/.test(q)) {
-    const supplierMatch = prompt.match(/(?:từ nhà cung cấp|tu nha cung cap|nhà cung cấp|nha cung cap)\s+(.+?)(?=\s+(?:mã đơn|ma don|số đơn|so don)|$)/i)
-    const orderMatch = prompt.match(/(?:mã đơn|ma don|số đơn|so don)\s*[:=]?\s*([a-z0-9-]+)/i)
-    const productMatch = prompt.match(/(?:sản phẩm|san pham|mặt hàng|mat hang)\s+(.+?)(?=\s+(?:số lượng|so luong|nhập|nhap)\s+)/i)
-    const quantityMatch = prompt.match(/(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i)
-    const costMatch = prompt.match(/(?:giá nhập|gia nhap|đơn giá|don gia|giá vốn|gia von)\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)?/i)
-    if (!supplierMatch || !orderMatch || !productMatch || !quantityMatch || !costMatch) return null
+    const supplierMatch = prompt.match(/(?:từ nhà cung cấp|tu nha cung cap|nhà cung cấp|nha cung cap)\\s+(.+?)(?=\\s+(?:mã đơn|ma don|số đơn|so don)|$)/i)
+    const orderMatch = prompt.match(/(?:mã đơn|ma don|số đơn|so don)\\s*[:=]?\\s*([a-z0-9-]+)/i)
+    if (!supplierMatch || !orderMatch || orderMatch.index === undefined) return null
+    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\\s:,-]+/, '')
+    const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
+    if (!segments.length || segments.length > 200) return null
+    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)\\s+(?:giá nhập|gia nhap|đơn giá|don gia|giá vốn|gia von)\\s*[:=]?\\s*([\\d.,]+)\\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)/i
+    const parsedLines = segments.map(segment => segment.match(linePattern))
+    if (parsedLines.some(line => !line)) return null
     const suppliers = await listSuppliers(actor)
     const supplierMatches = suppliers.filter(row => normalize(row.name) === normalize(supplierMatch[1]))
+    if (supplierMatches.length !== 1) return null
     const products = await listProducts(actor)
-    const productMatches = products.filter(row => row.active && normalize(row.name) === normalize(productMatch[1]))
-    if (supplierMatches.length !== 1 || productMatches.length !== 1) return null
-    const quantity = Number(quantityMatch[1].replace(',', '.'))
-    const unitCostVnd = parseMoney('giá nhập ' + costMatch[1] + ' ' + (costMatch[2] ?? ''))
-    if (!Number.isFinite(quantity) || quantity <= 0 || unitCostVnd === null) return null
+    const lines: PurchaseOrderInput['lines'] = []
+    const productIds = new Set<string>()
+    for (const match of parsedLines) {
+      if (!match) return null
+      const productMatches = products.filter(row => row.active && normalize(row.name) === normalize(match[1]))
+      const quantity = Number(match[2].replace(',', '.'))
+      const unitCostVnd = parseMoney('giá nhập ' + match[3] + ' ' + match[4])
+      if (productMatches.length !== 1 || !Number.isFinite(quantity) || quantity <= 0 || unitCostVnd === null || productIds.has(productMatches[0].id)) return null
+      productIds.add(productMatches[0].id)
+      lines.push({ productId: productMatches[0].id, quantity, unitCostVnd })
+    }
+    const total = lines.reduce((sum, line) => sum + line.quantity * line.unitCostVnd, 0)
+    if (!Number.isSafeInteger(Math.round(total))) return null
     const orderNumber = orderMatch[1].trim()
     if ((await listPurchaseOrders(actor)).some(row => row.orderNumber.toLocaleLowerCase('vi') === orderNumber.toLocaleLowerCase('vi'))) return null
-    const input: PurchaseOrderInput = { supplierId: supplierMatches[0].id, orderNumber, orderedAt: iso(now), expectedAt: null, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines: [{ productId: productMatches[0].id, quantity, unitCostVnd }] }
-    return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + ' · ' + productMatches[0].name + ' · ' + quantity + ' ' + productMatches[0].unit + ' × ' + vnd(unitCostVnd) + ' = ' + vnd(Math.round(quantity * unitCostVnd)) }
+    const input: PurchaseOrderInput = { supplierId: supplierMatches[0].id, orderNumber, orderedAt: iso(now), expectedAt: null, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines }
+    const previewLines = lines.map(line => {
+      const product = products.find(row => row.id === line.productId)!
+      return product.name + ' · ' + line.quantity + ' ' + product.unit + ' × ' + vnd(line.unitCostVnd)
+    })
+    return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + '\\n' + previewLines.join('\\n') + '\\nTổng tiền: ' + vnd(Math.round(total)) }
   }
 
   if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
