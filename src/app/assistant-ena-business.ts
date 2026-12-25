@@ -58,7 +58,7 @@ function parseMoney(prompt: string): number | null {
 export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext, now = new Date()): Promise<EnaBusinessDraft | null> {
   const q = normalize(prompt)
   if (/(them|tao|tuyen|cap nhat|sua|ngung) nhan vien/.test(q)) {
-    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\\s+(?:mới\\s+)?nhân viên\\s+(.+?)(?=,?\\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\\s|[:=]|$)|$)/i)
+    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\s+(?:mới\s+)?nhân viên\s+(.+?)(?=,?\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\s|[:=]|$)|$)/i)
     if (!nameMatch || nameMatch[1].trim().length < 2) return null
     const existingEmployees = await listEmployees(actor)
     const existingMatches = existingEmployees.filter(row => normalize(row.fullName) === normalize(nameMatch[1]))
@@ -68,14 +68,14 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const role = /thợ chính|stylist/i.test(prompt) ? 'stylist' : /thợ phụ|phụ tá|assistant/i.test(prompt) ? 'assistant' : /thu ngân|cashier/i.test(prompt) ? 'cashier' : /quản lý|manager/i.test(prompt) ? 'manager' : null
     const nextRole = role ?? old?.role ?? null
     if (!nextRole) return null
-    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\\s*[:=]?\\s*([+()\\d .-]{8,})/i)
+    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)
     const phone = phoneMatch?.[1].trim() ?? old?.phone ?? ''
-    if (phoneMatch && phone.replace(/\\D/g, '').length < 9) return null
-    const emailMatch = prompt.match(/email\\s*[:=]?\\s*([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})/i)
+    if (phoneMatch && phone.replace(/\D/g, '').length < 9) return null
+    const emailMatch = prompt.match(/email\s*[:=]?\s*([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)
     const email = emailMatch?.[1] ?? old?.email ?? ''
     if (phone) {
-      const digits = phone.replace(/\\D/g, '')
-      if (existingEmployees.some(row => row.id !== old?.id && digits.length >= 9 && (row.phone ?? '').replace(/\\D/g, '') === digits)) return null
+      const digits = phone.replace(/\D/g, '')
+      if (existingEmployees.some(row => row.id !== old?.id && digits.length >= 9 && (row.phone ?? '').replace(/\D/g, '') === digits)) return null
     }
     const status = /ngung|nghi viec|tam nghi/.test(q) ? 'inactive' : /kich hoat|hoat dong lai/.test(q) ? 'active' : old?.status ?? 'active'
     const input: EmployeeInput = { fullName: old?.fullName ?? nameMatch[1].trim(), phone, email, role: nextRole, status, joinedAt: old?.joinedAt ?? iso(now), notes: old?.notes ?? '' }
