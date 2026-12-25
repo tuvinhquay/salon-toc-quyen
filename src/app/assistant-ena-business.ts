@@ -1,10 +1,11 @@
-import type { ActorContext } from '../db/types'
+import type { ActorContext, AppointmentStatus } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
-import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
+import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
   | { kind: 'appointment'; input: AppointmentInput; preview: string }
+  | { kind: 'appointment-status'; appointmentId: string; nextStatus: AppointmentStatus; preview: string }
   | { kind: 'shift'; input: ShiftInput; preview: string }
   | { kind: 'invoice'; input: InvoiceInput; preview: string }
   | { kind: 'payment'; input: PaymentInput; preview: string }
@@ -351,6 +352,28 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'expense', input, preview: 'Ghi khoản chi ' + category + ' · ' + vnd(amountVnd) + ' · ' + (method === 'cash' ? 'tiền mặt' : method === 'bank_transfer' ? 'chuyển khoản' : 'thẻ') }
   }
 
+  if (/lich hen/.test(q)) {
+    const nextStatus: AppointmentStatus | null = /huy|huy bo/.test(q) ? 'cancelled'
+      : /khong den|vang mat/.test(q) ? 'no_show'
+      : /hoan thanh|ket thuc/.test(q) ? 'completed'
+      : /bat dau|vao lam|dang lam/.test(q) ? 'in_service'
+      : /da den|check in|xac nhan/.test(q) ? (/da den|check in/.test(q) ? 'checked_in' : 'confirmed')
+      : null
+    if (nextStatus) {
+      const customerMatch = prompt.match(/(?:cho khách|cho khach|của khách|cua khach|khách hàng|khach hang)\\s+(.+?)(?=\\s+(?:ngày|ngay))/i)
+      const timeMatch = prompt.match(/(?:lúc|luc|vào lúc|vao luc)\\s*(\\d{1,2}:\\d{2})/i)
+      if (!customerMatch || !timeMatch) return null
+      const startAt = parseVietnamDateTime(prompt, now, timeMatch[1])
+      if (!startAt) return null
+      const appointments = await listAppointments(actor)
+      const matches = appointments.filter(row => normalize(row.customerNameSnapshot) === normalize(customerMatch[1]) && row.startAt === startAt)
+      if (matches.length !== 1) return null
+      const appointment = matches[0]
+      const labels: Record<AppointmentStatus, string> = { scheduled: 'đã đặt', confirmed: 'đã xác nhận', checked_in: 'đã đến', in_service: 'đang thực hiện', completed: 'hoàn thành', cancelled: 'đã hủy', no_show: 'không đến' }
+      return { kind: 'appointment-status', appointmentId: appointment.id, nextStatus, preview: 'Chuyển lịch hẹn của ' + appointment.customerNameSnapshot + ' lúc ' + new Date(appointment.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' từ trạng thái ' + labels[appointment.status] + ' sang ' + labels[nextStatus] }
+    }
+  }
+
   if (/(tao|dat|them) lich hen/.test(q)) {
     const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\s+(.+?)(?=\s+(?:lúc|luc|vào lúc|vao luc|ngày|ngay))/i)
     const timeMatch = prompt.match(/(?:lúc|luc|vào lúc|vao luc)\s*(\d{1,2}:\d{2})/i)
@@ -383,6 +406,12 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await (await import('../db/repositories')).listEmployees(actor)).find(row => row.id === saved.id)
     if (!verified || verified.fullName !== draft.input.fullName) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được hồ sơ nhân viên.')
     return 'Đã thêm nhân viên ' + verified.fullName + ' vào danh sách. Vai trò: ' + verified.role + '. Đã đọc lại hồ sơ để xác minh.'
+  }
+  if (draft.kind === 'appointment-status') {
+    const saved = await changeAppointmentStatus(actor, draft.appointmentId, draft.nextStatus)
+    const verified = (await listAppointments(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.status !== draft.nextStatus) throw new Error('Đã gửi cập nhật lịch hẹn nhưng chưa xác minh lại được trạng thái.')
+    return 'Đã cập nhật lịch hẹn của ' + verified.customerNameSnapshot + '. Trạng thái mới: ' + verified.status + '. Đã đọc lại lịch để xác minh.'
   }
   if (draft.kind === 'appointment') {
     const saved = await saveAppointment(actor, draft.input)
