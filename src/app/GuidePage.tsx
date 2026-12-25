@@ -14,13 +14,13 @@ export function GuidePage() {
       <div><h3>Quản lý salon từng bước, không cần rành công nghệ</h3><p>Bạn chỉ cần chọn đúng mục, điền thông tin và kiểm tra trước khi lưu. Ví dụ: muốn đặt lịch thì vào “Khách & dịch vụ” → “Lịch hẹn”. Nếu chưa hiểu, cứ hỏi ENA như đang hỏi một người đồng nghiệp.</p></div>
     </div>
     <div className="guide-quick-start">
-      <h3>Bắt đầu nhanh – làm theo từng bước</h3>
+      <h3>Bắt đầu nhanh – cứ làm từng việc một</h3>
       <ol>
-        <li>Đăng nhập bằng tài khoản Google được cấp quyền cho salon.</li>
-        <li>Kiểm tra trang Tổng quan để xem lịch hẹn, khách hàng, nhân viên và tình hình hoạt động.</li>
-        <li>Thêm dịch vụ và hồ sơ khách hàng trước khi tạo lịch hoặc hóa đơn.</li>
-        <li>Ghi nhận các giao dịch thực tế trong Thu ngân & hóa đơn để báo cáo phản ánh đúng.</li>
-        <li>Sao lưu dữ liệu định kỳ, đặc biệt trước khi đổi thiết bị hoặc trình duyệt.</li>
+        <li>Mở app và đăng nhập bằng đúng tài khoản Google của salon.</li>
+        <li>Muốn ghi lịch cho khách: mở “Lịch hẹn”, chọn khách, chọn giờ và dịch vụ rồi bấm lưu.</li>
+        <li>Muốn tính tiền: mở “Thu ngân”, thêm dịch vụ hoặc món khách mua, kiểm tra tổng tiền rồi tạo hóa đơn.</li>
+        <li>Muốn biết tiệm thu và chi bao nhiêu: mở “Thu chi & báo cáo”, chọn hôm nay hoặc tháng này.</li>
+        <li>Trước khi đổi điện thoại hoặc xóa app: vào “Sao lưu & khôi phục” để tạo bản sao dữ liệu.</li>
       </ol>
     </div>
     <div className="guide-quick-start developer-profile"><h3>Người phát triển ứng dụng</h3><p><strong>Q-89</strong> là người tạo và phát triển ứng dụng TÓC QUYỀN. Ứng dụng được xây dựng để giúp salon quản lý lịch hẹn, khách hàng, dịch vụ, nhân viên, kho sản phẩm và vật tư, thu ngân, thu chi, báo cáo; đồng thời có ENA để hướng dẫn và hỗ trợ người dùng.</p><p>Thông tin ngày sinh và giờ sinh của Q-89 chưa được cung cấp trong hồ sơ giới thiệu, vì vậy ENA sẽ không tự đoán. Bạn có thể hỏi ENA: “Ai phát triển app TÓC QUYỀN?”, “App này dùng để làm gì?” hoặc “ENA hỗ trợ được những việc nào?”.</p></div>\n    <div className="guide-quick-start"><h3>Ví dụ câu hỏi bạn có thể nói với ENA</h3><ul><li>“Mình muốn tạo lịch cho khách lúc 3 giờ chiều, chỉ mình nhé.”</li><li>“Khách mua dầu xả mang về thì nhập ở đâu?”</li><li>“Mình không lưu được hóa đơn, giúp mình kiểm tra từng bước.”</li><li>“Mình sợ mất dữ liệu khi đổi điện thoại, cần làm gì trước?”</li></ul></div>\n    <label className="guide-search"><Search size={18}/><input aria-label="Tìm trong hướng dẫn" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm hướng dẫn: tạo lịch, lập hóa đơn, sao lưu…"/></label>
