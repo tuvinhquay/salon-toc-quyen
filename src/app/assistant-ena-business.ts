@@ -283,7 +283,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(cap nhat|sua) nha cung cap/.test(q)) {
-    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú|xóa số điện thoại|xoa so dien thoai|xóa email|xoa email|xóa địa chỉ|xoa dia chi)(?:\s|[:=]|$)|$)/i)
+    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú|xóa số điện thoại|xoa so dien thoai|xóa email|xoa email|xóa địa chỉ|xoa dia chi)(?:\s|[:,=]|$)|$)/i)
     if (!nameMatch) return null
     const suppliers = await listSuppliers(actor)
     const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
