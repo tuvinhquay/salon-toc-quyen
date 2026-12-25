@@ -180,7 +180,7 @@ export function AssistantPage() {
       return
     }
     const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-    const requestsSensitiveRead = !pendingMaterialConsumption && /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoa don|thanh toan|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
+    const requestsSensitiveRead = !pendingMaterialConsumption && /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoa don|thanh toan|hoan tien|ca thu ngan|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
     if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
