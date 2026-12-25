@@ -76,6 +76,7 @@ function applyAppearance(a: Appearance) {
     .primary-button,.salon-period-tabs button.active,.assistant-send-button { background:linear-gradient(135deg,${a.accent},${a.border})!important; border-color:${a.accent}!important; color:#17121b!important; }
     .salon-shortcuts>a,.quick-action-links a,.subtle-button,.icon-button { border-color:color-mix(in srgb, ${a.border} 58%, transparent)!important; }
     .salon-welcome h2,.work-intro h2,.work-form h3,.salon-section-heading h3,.salon-chart-title b,.record b { color:${a.text}!important; }
+    .assistant-page .work-intro>div>small { color:${a.text}!important; }
     .salon-welcome p,.work-intro p,.record-note,.record p,.record small,.assistant-message-body,.assistant-message-content { color:${a.noteColor}!important; }
     .work-form,.work-form input,.work-form textarea,.field,.record-note,.assistant-message-body,.assistant-message-content,.assistant-composer textarea { font-family:'${a.font}',sans-serif!important; font-size:${a.fontSize}px!important; font-weight:${a.fontWeight}!important; }
     .record-note,.assistant-message-body,.assistant-message-content,.work-form textarea { color:${a.noteColor}!important; text-shadow:0 0 .25px currentColor; }
