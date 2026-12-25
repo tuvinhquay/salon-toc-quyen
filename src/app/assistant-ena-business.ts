@@ -202,12 +202,12 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
-    const orderMatch = prompt.match(/(?:đơn|don)\\s+([a-z0-9-]+)/i)
+    const orderMatch = prompt.match(/(?:đơn|don)\s+([a-z0-9-]+)/i)
     if (!orderMatch || orderMatch.index === undefined) return null
-    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\\s:,-]+/, '')
+    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\s:,-]+/, '')
     const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
     if (!segments.length || segments.length > 200) return null
-    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)(?:\\s+(?:mã lô|ma lo)\\s*[:=]?\\s*([a-z0-9-]+))?/i
+    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\s+(.+?)\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s+(?:mã lô|ma lo)\s*[:=]?\s*([a-z0-9-]+))?/i
     const parsedLines = segments.map(segment => segment.match(linePattern))
     if (parsedLines.some(line => !line)) return null
     const orders = await listPurchaseOrders(actor)
@@ -232,7 +232,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
       const product = products.find(row => row.id === line.productId)!
       return product.name + ' · nhận ' + line.quantity + ' ' + product.unit + (line.lotCode ? ' · mã lô ' + line.lotCode : '')
     })
-    return { kind: 'receive-order', input: { purchaseOrderId: order.id, lines }, preview: 'Nhận hàng đơn ' + order.orderNumber + '\\n' + previewLines.join('\\n') }
+    return { kind: 'receive-order', input: { purchaseOrderId: order.id, lines }, preview: 'Nhận hàng đơn ' + order.orderNumber + '\n' + previewLines.join('\n') }
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach thue/.test(q)) {
