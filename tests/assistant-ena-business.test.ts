@@ -39,6 +39,23 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.openingFloatVnd).toBe(1000000)
   })
 
+  it('creates a supplier draft from an exact name and optional contact details', async () => {
+    const draft = await parseEnaBusinessDraft('Thêm nhà cung cấp Công ty ABC, số điện thoại 0901234567, địa chỉ 123 Đường A', actor, now)
+    expect(draft?.kind).toBe('supplier')
+    if (draft?.kind !== 'supplier') throw new Error('Expected supplier draft')
+    expect(draft.input.name).toBe('Công ty ABC')
+    expect(draft.input.phone).toBe('0901234567')
+  })
+
+  it('creates a tax-policy draft only when rate and tax-inclusion treatment are explicit', async () => {
+    const draft = await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT, thuế suất 8%, giá chưa bao gồm thuế', actor, now)
+    expect(draft?.kind).toBe('tax-policy')
+    if (draft?.kind !== 'tax-policy') throw new Error('Expected tax-policy draft')
+    expect(draft.input.name).toBe('VAT')
+    expect(draft.input.ratePercent).toBe(8)
+    expect(draft.input.inclusive).toBe(false)
+  })
+
   it('does not draft a supplier without a name', async () => {
     expect(await parseEnaBusinessDraft('Thêm nhà cung cấp', actor, now)).toBeNull()
   })
