@@ -218,7 +218,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/luu tru nha cung cap/.test(q)) {
-    const nameMatch = prompt.match(/lưu trữ nhà cung cấp\\s+(.+)$/i)
+    const nameMatch = prompt.match(/lưu trữ nhà cung cấp\s+(.+)$/i)
     if (!nameMatch) return null
     const suppliers = await listSuppliers(actor)
     const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
