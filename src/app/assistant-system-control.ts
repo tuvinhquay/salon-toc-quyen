@@ -11,7 +11,7 @@ function changeNumber(current: number, prompt: string, increase: boolean, min: n
 /** Allow-listed in-app controller. It never opens salon tables or writes business records. */
 export function executeEnaSystemControl(prompt: string): string | null {
   const q = normalize(prompt)
-  const appearanceIntent = /(giao dien|mau sac|mau sang trang|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|o chat|khung chat|chat|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
+  const appearanceIntent = /(giao dien|mau sac|mau sang trang|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|o chat|khung chat|chat|ten tinh nang|icon 3d|bieu tuong 3d|them icon|tieu de trang|tieu de khu vuc|nhan truong|truong nhap|o nhap|nen the|chu trong the|thanh menu|muc dang chon|tieu de bang|nhan trang thai|chu tren nut|mau nut)/.test(q)
   if (!appearanceIntent) return null
 
   const current = (() => {
@@ -65,6 +65,36 @@ export function executeEnaSystemControl(prompt: string): string | null {
     patch.muted = '#f5f5f5'
   }
 
+  const colorMatch = prompt.match(/#([0-9a-f]{6})/i)
+  const namedColor = /(trang|trang tinh)/.test(q) ? '#ffffff'
+    : /(den|than chi)/.test(q) ? '#171411'
+    : /(vang kim|vang)/.test(q) ? '#d5b477'
+    : /(do ruby|do)/.test(q) ? '#b83b52'
+    : /(tim)/.test(q) ? '#9b78bd'
+    : /(xanh la|xanh ngoc)/.test(q) ? '#4d9b79'
+    : /(xanh duong|xanh bien)/.test(q) ? '#4b83b8'
+    : /(hong)/.test(q) ? '#d58fb1' : null
+  const regionColor = colorMatch ? '#' + colorMatch[1].toLowerCase() : namedColor
+  if (regionColor) {
+    if (/(tieu de trang|dau trang|heading trang)/.test(q)) patch.pageTitle = regionColor
+    if (/(tieu de khu vuc|tieu de nhom|tieu de muc)/.test(q)) patch.sectionTitle = regionColor
+    if (/(nhan truong|ten truong|label truong)/.test(q)) patch.fieldLabel = regionColor
+    if (/(noi dung truong|chu trong o nhap|gia tri nhap)/.test(q)) patch.fieldValue = regionColor
+    if (/(goi y|placeholder|chu mo ta trong o)/.test(q)) patch.placeholder = regionColor
+    if (/(nen thanh menu|nen menu)/.test(q)) patch.sidebarBackground = regionColor
+    if (/(chu thanh menu|chu menu)/.test(q)) patch.sidebarText = regionColor
+    if (/(nen the|nen card|nen khu vuc noi dung)/.test(q)) patch.cardBackground = regionColor
+    if (/(chu trong the|chu tren the)/.test(q)) patch.cardText = regionColor
+    if (/(tieu de bang|header bang)/.test(q)) patch.tableHeader = regionColor
+    if (/(chu tren nut|mau chu nut)/.test(q)) patch.buttonText = regionColor
+    if (/(nen nhan trang thai|nen badge)/.test(q)) patch.badgeBackground = regionColor
+    if (/(chu nhan trang thai|chu badge)/.test(q)) patch.badgeText = regionColor
+    if (/(nen o nhap|nen truong nhap)/.test(q)) patch.inputBackground = regionColor
+    if (/(vien o nhap|vien truong nhap)/.test(q)) patch.inputBorder = regionColor
+    if (/(nen muc dang chon|nen muc menu dang chon)/.test(q)) patch.navActiveBackground = regionColor
+    if (/(chu muc dang chon|chu muc menu dang chon)/.test(q)) patch.navActiveText = regionColor
+  }
+
   if (!Object.keys(patch).length) {
     if (/(doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)) return 'Dạ, em hiểu anh muốn chỉnh tên tính năng hoặc biểu tượng. Đây là thay đổi mã nguồn, không phải thông số giao diện hiện tại; em chưa tự sửa trong phiên này. Em sẽ không báo đã hoàn thành khi chưa có mã nguồn được kiểm thử và phát hành.'
     return 'Dạ, em hiểu anh đang muốn chỉnh giao diện ứng dụng. Anh cho em biết cụ thể muốn đổi màu nào, hoặc tăng/giảm thông số nào nhé. Em chưa thay đổi gì.'
@@ -83,6 +113,7 @@ export function executeEnaSystemControl(prompt: string): string | null {
     if (patch.fontWeight !== undefined) changes.push('độ đậm chữ ' + saved.fontWeight)
     if (patch.noteColor !== undefined) changes.push('màu chữ ghi chú')
     if (patch.text !== undefined) changes.push('chữ tiêu đề ENA màu trắng sáng')
+    for (const [key, label] of Object.entries({ pageTitle:'tiêu đề trang', sectionTitle:'tiêu đề khu vực', fieldLabel:'nhãn trường nhập', fieldValue:'nội dung trường nhập', placeholder:'chữ gợi ý', sidebarBackground:'nền thanh menu', sidebarText:'chữ thanh menu', cardBackground:'nền thẻ nội dung', cardText:'chữ trong thẻ', tableHeader:'tiêu đề bảng', buttonText:'chữ nút chính', badgeBackground:'nền nhãn trạng thái', badgeText:'chữ nhãn trạng thái', inputBackground:'nền ô nhập', inputBorder:'viền ô nhập', navActiveBackground:'nền mục menu đang chọn', navActiveText:'chữ mục menu đang chọn' }))) if ((patch as Record<string, unknown>)[key] !== undefined) changes.push(label)
     if (patch.chatBorder !== undefined) changes.push('viền khung chat ENA ' + (patch.chatBorder === '#171717' ? 'đen óng' : 'theo màu đã chọn'))
     return 'Dạ anh, em đã áp dụng và lưu ' + changes.join(', ') + ' trên thiết bị này. Anh có thể mở Cài đặt → Tùy chỉnh giao diện để kiểm tra. Thay đổi này chỉ tác động phần hiển thị, không đọc, sửa hoặc xóa dữ liệu salon.'
   } catch (error) {
