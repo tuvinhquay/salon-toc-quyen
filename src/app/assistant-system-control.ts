@@ -60,6 +60,10 @@ export function executeEnaSystemControl(prompt: string): string | null {
   if (/(chu mau vang|mau chu vang)/.test(q)) patch.noteColor = '#f2cf78'
   if (/(chu mau trang|mau chu trang)/.test(q)) patch.noteColor = '#f5f1ec'
   if (/(chu mau hong|mau chu hong)/.test(q)) patch.noteColor = '#ffacd0'
+  if (/(ena|tro ly quan ly tiem)/.test(q) && /(sang trang|trang sang|mau trang|trang tinh|trang ro)/.test(q)) {
+    patch.text = '#ffffff'
+    patch.muted = '#f5f5f5'
+  }
 
   if (!Object.keys(patch).length) {
     if (/(doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)) return 'Dạ, em hiểu anh muốn chỉnh tên tính năng hoặc biểu tượng. Đây là thay đổi mã nguồn, không phải thông số giao diện hiện tại; em chưa tự sửa trong phiên này. Em sẽ không báo đã hoàn thành khi chưa có mã nguồn được kiểm thử và phát hành.'
@@ -78,6 +82,7 @@ export function executeEnaSystemControl(prompt: string): string | null {
     if (patch.fontSize !== undefined) changes.push('cỡ chữ ' + saved.fontSize + ' px')
     if (patch.fontWeight !== undefined) changes.push('độ đậm chữ ' + saved.fontWeight)
     if (patch.noteColor !== undefined) changes.push('màu chữ ghi chú')
+    if (patch.text !== undefined) changes.push('chữ tiêu đề ENA màu trắng sáng')
     if (patch.chatBorder !== undefined) changes.push('viền khung chat ENA ' + (patch.chatBorder === '#171717' ? 'đen óng' : 'theo màu đã chọn'))
     return 'Dạ anh, em đã áp dụng và lưu ' + changes.join(', ') + ' trên thiết bị này. Anh có thể mở Cài đặt → Tùy chỉnh giao diện để kiểm tra. Thay đổi này chỉ tác động phần hiển thị, không đọc, sửa hoặc xóa dữ liệu salon.'
   } catch (error) {
