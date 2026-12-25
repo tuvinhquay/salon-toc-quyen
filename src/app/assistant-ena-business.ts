@@ -62,8 +62,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(xep|tao|phan) ca/.test(q)) {
-    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+?)(?=\\s+(?:từ|tu)\\s+\\d{1,2}:\\d{2})/i)
-    const rangeMatch = prompt.match(/(?:từ|tu)\\s*(\\d{1,2}:\\d{2})\\s*(?:đến|den)\\s*(\\d{1,2}:\\d{2})/i)
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+?)(?=\s+(?:từ|tu)\s+\d{1,2}:\d{2})/i)
+    const rangeMatch = prompt.match(/(?:từ|tu)\s*(\d{1,2}:\d{2})\s*(?:đến|den)\s*(\d{1,2}:\d{2})/i)
     if (!employeeMatch || !rangeMatch) return null
     const employees = await listEmployees(actor)
     const employeeKey = normalize(employeeMatch[1])
@@ -77,7 +77,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(lap|tao) hoa don/.test(q)) {
-    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\\s+(.+?)\\s+(?:dịch vụ|dich vu)\\s+(.+)$/i)
+    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\s+(.+?)\s+(?:dịch vụ|dich vu)\s+(.+)$/i)
     if (!customerMatch) return null
     const customers = await listCustomers(actor)
     const customerKey = normalize(customerMatch[1])
@@ -97,7 +97,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(ghi nhan|nhan|thu) thanh toan/.test(q) && /hoa don/.test(q)) {
-    const invoiceMatch = prompt.match(/hóa đơn\\s+([a-z0-9-]+)/i)
+    const invoiceMatch = prompt.match(/hóa đơn\s+([a-z0-9-]+)/i)
     const amountVnd = parseMoney(prompt)
     const method = /tiền mặt|tien mat|cash/i.test(prompt) ? 'cash' : /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer' : /thẻ|the|card/i.test(prompt) ? 'card' : null
     if (!invoiceMatch || !amountVnd || !method) return null
@@ -126,9 +126,9 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(hoan tien|tra lai tien)/.test(q) && /hoa don/.test(q)) {
-    const invoiceMatch = prompt.match(/hóa đơn\\s+([a-z0-9-]+)/i)
+    const invoiceMatch = prompt.match(/hóa đơn\s+([a-z0-9-]+)/i)
     const amountVnd = parseMoney(prompt)
-    const reasonMatch = prompt.match(/(?:lý do|ly do)\\s+(.+?)(?=\\s+(?:bằng tiền mặt|bang tien mat|chuyển khoản|chuyen khoan|bằng thẻ|bang the)|$)/i)
+    const reasonMatch = prompt.match(/(?:lý do|ly do)\s+(.+?)(?=\s+(?:bằng tiền mặt|bang tien mat|chuyển khoản|chuyen khoan|bằng thẻ|bang the)|$)/i)
     const method = /tiền mặt|tien mat|cash/i.test(prompt) ? 'cash' : /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer' : /thẻ|the|card/i.test(prompt) ? 'card' : null
     if (!invoiceMatch || !amountVnd || !reasonMatch || !method) return null
     const invoices = await listInvoices(actor)
