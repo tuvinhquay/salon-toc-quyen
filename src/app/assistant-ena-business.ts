@@ -5,6 +5,7 @@ import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, c
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string; key?: string }
   | { kind: 'appointment'; input: AppointmentInput; preview: string }
+  | { kind: 'appointment-reschedule'; appointmentId: string; input: AppointmentInput; preview: string }
   | { kind: 'appointment-status'; appointmentId: string; nextStatus: AppointmentStatus; preview: string }
   | { kind: 'shift'; input: ShiftInput; preview: string; key?: string }
   | { kind: 'invoice'; input: InvoiceInput; preview: string }
@@ -81,6 +82,26 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const status = /ngung|nghi viec|tam nghi/.test(q) ? 'inactive' : /kich hoat|hoat dong lai/.test(q) ? 'active' : old?.status ?? 'active'
     const input: EmployeeInput = { fullName: old?.fullName ?? nameMatch[1].trim(), phone, email, role: nextRole, status, joinedAt: old?.joinedAt ?? iso(now), notes: old?.notes ?? '' }
     return { kind: 'employee', input, key: old?.id, preview: (old ? 'Cập nhật' : 'Thêm') + ' nhân viên ' + input.fullName + ' · vai trò ' + input.role + (status === 'inactive' ? ' · ngừng hoạt động' : '') + (phone ? ' · ' + phone : '') }
+  }
+
+  if (/(doi|cap nhat|chuyen) ca lam/.test(q)) {
+    const employeeMatch = prompt.match(/(?:cho|của|cua) nhân viên\s+(.+?)(?=\s+(?:ngày|ngay))/i)
+    const rangeMatches = [...prompt.matchAll(/(?:từ|tu)\s*(\d{1,2}:\d{2})\s*(?:đến|den)\s*(\d{1,2}:\d{2})/gi)]
+    if (!employeeMatch || rangeMatches.length !== 2) return null
+    const employees = await listEmployees(actor)
+    const employeeMatches = employees.filter(row => normalize(row.fullName) === normalize(employeeMatch[1]))
+    if (employeeMatches.length !== 1) return null
+    const oldStart = parseVietnamDateTime(prompt, now, rangeMatches[0][1])
+    const oldEnd = parseVietnamDateTime(prompt, now, rangeMatches[0][2])
+    const newStart = parseVietnamDateTime(prompt, now, rangeMatches[1][1])
+    const newEnd = parseVietnamDateTime(prompt, now, rangeMatches[1][2])
+    if (!oldStart || !oldEnd || !newStart || !newEnd || Date.parse(oldEnd) <= Date.parse(oldStart) || Date.parse(newEnd) <= Date.parse(newStart)) return null
+    const shifts = await listShifts(actor)
+    const matches = shifts.filter(row => row.employeeId === employeeMatches[0].id && row.startAt === oldStart && row.endAt === oldEnd && row.status === 'scheduled')
+    if (matches.length !== 1) return null
+    const shift = matches[0]
+    const input: ShiftInput = { employeeId: shift.employeeId, startAt: newStart, endAt: newEnd, status: 'scheduled', notes: shift.notes }
+    return { kind: 'shift', key: shift.id, input, preview: 'Đổi ca làm của ' + employeeMatches[0].fullName + ' từ ' + new Date(oldStart).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' sang ' + new Date(newStart).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' đến ' + new Date(newEnd).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) }
   }
 
   if (/(huy|huy bo) ca lam/.test(q)) {
@@ -462,6 +483,30 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'expense', input, preview: 'Ghi khoản chi ' + category + ' · ' + vnd(amountVnd) + ' · ' + (method === 'cash' ? 'tiền mặt' : method === 'bank_transfer' ? 'chuyển khoản' : 'thẻ') }
   }
 
+  if (/(doi|chuyen|cap nhat) lich hen/.test(q)) {
+    const customerMatch = prompt.match(/(?:của khách|cua khach|cho khách|cho khach|khách hàng|khach hang)\s+(.+?)(?=\s+(?:ngày|ngay))/i)
+    const oldTimeMatch = prompt.match(/(?:lúc|luc|vào lúc|vao luc)\s*(\d{1,2}:\d{2})/i)
+    const targetTimeMatch = prompt.match(/sang\s+(?:ngày\s*\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{4})?\s+)?(?:lúc|luc)\s*(\d{1,2}:\d{2})/i)
+    const oldDateMatch = prompt.match(/(?:ngày|ngay)\s*(\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{4})?)/i)
+    const targetDateMatch = prompt.match(/sang\s+(?:ngày|ngay)\s*(\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{4})?)/i)
+    if (!customerMatch || !oldTimeMatch || !targetTimeMatch || !oldDateMatch) return null
+    const oldStart = parseVietnamDateTime(prompt, now, oldTimeMatch[1])
+    const targetDateText = targetDateMatch ? 'ngày ' + targetDateMatch[1] : 'ngày ' + oldDateMatch[1]
+    const newStart = parseVietnamDateTime(targetDateText, now, targetTimeMatch[1])
+    if (!oldStart || !newStart) return null
+    const appointments = await listAppointments(actor)
+    const matches = appointments.filter(row => normalize(row.customerNameSnapshot) === normalize(customerMatch[1]) && row.startAt === oldStart && !['cancelled', 'no_show'].includes(row.status))
+    if (matches.length !== 1) return null
+    const appointment = matches[0]
+    const duration = Date.parse(appointment.endAt) - Date.parse(appointment.startAt)
+    if (duration <= 0) return null
+    const newEnd = iso(new Date(Date.parse(newStart) + duration))
+    const customer = (await listCustomers(actor)).find(row => row.id === appointment.customerId)
+    if (appointment.customerId && !customer) return null
+    const input: AppointmentInput = { customerId: appointment.customerId, customerNameSnapshot: appointment.customerNameSnapshot, customerPhoneSnapshot: appointment.customerPhoneSnapshot, startAt: newStart, endAt: newEnd, serviceIds: appointment.serviceIds, depositAmount: appointment.depositAmount, notes: appointment.notes }
+    return { kind: 'appointment-reschedule', appointmentId: appointment.id, input, preview: 'Đổi lịch hẹn của ' + appointment.customerNameSnapshot + ' từ ' + new Date(oldStart).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' sang ' + new Date(newStart).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }
+  }
+
   if (/lich hen/.test(q)) {
     const nextStatus: AppointmentStatus | null = /huy|huy bo/.test(q) ? 'cancelled'
       : /khong den|vang mat/.test(q) ? 'no_show'
@@ -517,6 +562,12 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     if (!verified || verified.fullName !== draft.input.fullName) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được hồ sơ nhân viên.')
     return (draft.key ? 'Đã cập nhật nhân viên ' : 'Đã thêm nhân viên ') + verified.fullName + ' vào danh sách. Vai trò: ' + verified.role + '. Trạng thái: ' + verified.status + '. Đã đọc lại hồ sơ để xác minh.'
   }
+  if (draft.kind === 'appointment-reschedule') {
+    const saved = await saveAppointment(actor, draft.input, draft.appointmentId)
+    const verified = (await listAppointments(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.startAt !== draft.input.startAt || verified.endAt !== draft.input.endAt) throw new Error('Đã gửi đổi lịch nhưng chưa xác minh lại được thời gian mới.')
+    return 'Đã đổi lịch hẹn của ' + verified.customerNameSnapshot + ' sang ' + new Date(verified.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + '. Đã đọc lại lịch để xác minh.'
+  }
   if (draft.kind === 'appointment-status') {
     const saved = await changeAppointmentStatus(actor, draft.appointmentId, draft.nextStatus)
     const verified = (await listAppointments(actor)).find(row => row.id === saved.id)
@@ -534,7 +585,7 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await listShifts(actor)).find(row => row.id === saved.id)
     if (!verified || verified.startAt !== draft.input.startAt || verified.endAt !== draft.input.endAt) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được ca làm.')
     const employee = (await listEmployees(actor)).find(row => row.id === verified.employeeId)
-    return (draft.key ? 'Đã hủy ca làm của ' : 'Đã xếp ca cho ') + (employee?.fullName ?? 'nhân viên') + '. Trạng thái ca: ' + verified.status + '. Đã đọc lại để xác minh.'
+    return (draft.key ? (draft.input.status === 'cancelled' ? 'Đã hủy ca làm của ' : 'Đã cập nhật ca làm của ') : 'Đã xếp ca cho ') + (employee?.fullName ?? 'nhân viên') + '. Trạng thái ca: ' + verified.status + '. Đã đọc lại để xác minh.'
   }
   if (draft.kind === 'invoice') {
     const saved = await createInvoice(actor, draft.input)
