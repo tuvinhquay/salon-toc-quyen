@@ -18,6 +18,23 @@ export type Appearance = {
   fontSize: number
   fontWeight: number
   noteColor: string
+  pageTitle: string
+  sectionTitle: string
+  fieldLabel: string
+  fieldValue: string
+  placeholder: string
+  sidebarBackground: string
+  sidebarText: string
+  cardBackground: string
+  cardText: string
+  tableHeader: string
+  buttonText: string
+  badgeBackground: string
+  badgeText: string
+  inputBackground: string
+  inputBorder: string
+  navActiveBackground: string
+  navActiveText: string
 }
 const defaults: Appearance = {
   preset: 'jewel',
@@ -36,6 +53,23 @@ const defaults: Appearance = {
   fontSize: 14,
   fontWeight: 500,
   noteColor: '#eadde0',
+  pageTitle: '#ffffff',
+  sectionTitle: '#f3e8df',
+  fieldLabel: '#201b17',
+  fieldValue: '#171411',
+  placeholder: '#716960',
+  sidebarBackground: '#211827',
+  sidebarText: '#ffffff',
+  cardBackground: '#f8f2e9',
+  cardText: '#201b17',
+  tableHeader: '#3a2b3b',
+  buttonText: '#17121b',
+  badgeBackground: '#ead7b5',
+  badgeText: '#352719',
+  inputBackground: '#ffffff',
+  inputBorder: '#c9b9c4',
+  navActiveBackground: '#4a354b',
+  navActiveText: '#ffe6b8',
 }
 const presets = [
   { id:'jewel', name:'Vàng · Đỏ · Tím', accent:'#d5b477', panel:'#261b2b', text:'#f3e8df', muted:'#c9b9c4', border:'#b99ac4' },
@@ -69,13 +103,28 @@ function applyAppearance(a: Appearance) {
   const style = document.createElement('style')
   style.id = 'salon-live-appearance'
   style.textContent = `
-    :root { --salon-gold:${a.accent}; --salon-gold-soft:${a.accent}; --salon-panel:rgba(${parseInt(a.panel.slice(1,3),16)},${parseInt(a.panel.slice(3,5),16)},${parseInt(a.panel.slice(5,7),16)},.94); --salon-text:${a.text}; --salon-muted:${a.muted}; --salon-border:color-mix(in srgb, ${a.border} 72%, transparent); --salon-chat-border:${a.chatBorder}; }
+    :root { --salon-gold:${a.accent}; --salon-gold-soft:${a.accent}; --salon-panel:rgba(${parseInt(a.panel.slice(1,3),16)},${parseInt(a.panel.slice(3,5),16)},${parseInt(a.panel.slice(5,7),16)},.94); --salon-text:${a.text}; --salon-muted:${a.muted}; --salon-border:color-mix(in srgb, ${a.border} 72%, transparent); --salon-chat-border:${a.chatBorder}; --salon-page-title:${a.pageTitle}; --salon-section-title:${a.sectionTitle}; --salon-field-label:${a.fieldLabel}; --salon-field-value:${a.fieldValue}; --salon-card-bg:${a.cardBackground}; --salon-card-text:${a.cardText}; --salon-sidebar-bg:${a.sidebarBackground}; --salon-sidebar-text:${a.sidebarText}; }
     .salon-video-background,.global-background-video { filter:brightness(${a.brightness/100}) contrast(${a.contrast/100}) saturate(${a.saturation/100}) blur(${5-a.sharpness}px)!important; }
     .salon-video-tint,.global-background-overlay { background:rgba(18,12,24,${a.overlay/100})!important; backdrop-filter:none!important; }
-    .work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel { background:color-mix(in srgb, ${a.panel} 22%, transparent)!important; border-color:color-mix(in srgb, ${a.accent} 72%, transparent)!important; } .assistant-conversation-panel,.assistant-chat { border-color:${a.chatBorder}!important; }
+    .work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel { background:color-mix(in srgb, ${a.panel} 22%, transparent)!important; border-color:color-mix(in srgb, ${a.accent} 72%, transparent)!important; }
+    .work-page .work-form,.work-page .record,.work-page .card,.work-page .guide-quick-start,.work-page .guide-topic,.work-page .guide-hero,.work-page .notice,.work-page .empty-state { background:${a.cardBackground}!important; color:${a.cardText}!important; }
+    .sidebar { background:${a.sidebarBackground}!important; color:${a.sidebarText}!important; }
+    .sidebar,.sidebar a,.sidebar summary,.sidebar .profile,.sidebar .profile small { color:${a.sidebarText}!important; }
+    .main header h1,.work-intro h2,.salon-welcome h2 { color:${a.pageTitle}!important; }
+    .salon-section-heading h3,.work-form h3,.work-form h4,.appearance-section h4,.salon-chart-title,.list-heading h3 { color:${a.sectionTitle}!important; }
+    .work-form label,.work-form .field>span,.work-form legend { color:${a.fieldLabel}!important; }
+    .work-form input,.work-form select,.work-form textarea,.field input,.field select,.field textarea { background:${a.inputBackground}!important; color:${a.fieldValue}!important; border-color:${a.inputBorder}!important; }
+    .work-form input::placeholder,.work-form textarea::placeholder { color:${a.placeholder}!important; opacity:1!important; }
+    .record,.card,.guide-quick-start,.guide-topic,.guide-hero,.notice { color:${a.cardText}!important; }
+    .table thead,.data-table thead,.report-table thead { background:${a.tableHeader}!important; }
+    .primary-button,.salon-period-tabs button.active,.assistant-send-button { background:linear-gradient(135deg,${a.accent},${a.border})!important; border-color:${a.accent}!important; color:${a.buttonText}!important; }
+    .badge,.status-badge,.tag { background:${a.badgeBackground}!important; color:${a.badgeText}!important; }
+    .sidebar .nav-group-links a.selected,.sidebar a[aria-current='page'] { background:${a.navActiveBackground}!important; color:${a.navActiveText}!important; }
+    .assistant-conversation-panel,.assistant-chat { border-color:${a.chatBorder}!important; }
     .primary-button,.salon-period-tabs button.active,.assistant-send-button { background:linear-gradient(135deg,${a.accent},${a.border})!important; border-color:${a.accent}!important; color:#17121b!important; }
     .salon-shortcuts>a,.quick-action-links a,.subtle-button,.icon-button { border-color:color-mix(in srgb, ${a.border} 58%, transparent)!important; }
     .salon-welcome h2,.work-intro h2,.work-form h3,.salon-section-heading h3,.salon-chart-title b,.record b { color:${a.text}!important; }
+    .assistant-page .work-intro>div>small { color:${a.text}!important; }
     .salon-welcome p,.work-intro p,.record-note,.record p,.record small,.assistant-message-body,.assistant-message-content { color:${a.noteColor}!important; }
     .work-form,.work-form input,.work-form textarea,.field,.record-note,.assistant-message-body,.assistant-message-content,.assistant-composer textarea { font-family:'${a.font}',sans-serif!important; font-size:${a.fontSize}px!important; font-weight:${a.fontWeight}!important; }
     .record-note,.assistant-message-body,.assistant-message-content,.work-form textarea { color:${a.noteColor}!important; text-shadow:0 0 .25px currentColor; }
@@ -88,7 +137,7 @@ export function applyEnaAppearancePatch(patch: Partial<Appearance>): Appearance 
   const current = readSaved()
   const next: Appearance = { ...current, ...patch }
   const hex = /^#[0-9a-f]{6}$/i
-  for (const key of ['accent', 'panel', 'text', 'muted', 'border', 'chatBorder', 'noteColor'] as const) {
+  for (const key of ['accent', 'panel', 'text', 'muted', 'border', 'chatBorder', 'noteColor', 'pageTitle', 'sectionTitle', 'fieldLabel', 'fieldValue', 'placeholder', 'sidebarBackground', 'sidebarText', 'cardBackground', 'cardText', 'tableHeader', 'buttonText', 'badgeBackground', 'badgeText', 'inputBackground', 'inputBorder', 'navActiveBackground', 'navActiveText'] as const) {
     if (patch[key] !== undefined && !hex.test(String(patch[key]))) throw new Error('Màu giao diện không hợp lệ.')
   }
   const ranges: Record<string, [number, number]> = {
@@ -137,6 +186,23 @@ export function AppearanceSettings() {
        <label className="appearance-color"><span>Màu chữ ghi chú</span><input type="color" value={value.noteColor} onChange={e=>patch({noteColor:e.target.value,preset:'custom'})}/><code>{value.noteColor}</code></label>
        <label className="appearance-color"><span>Màu viền</span><input type="color" value={value.border} onChange={e=>patch({border:e.target.value,preset:'custom'})}/><code>{value.border}</code></label>
        <label className="appearance-color"><span>Viền khung chat ENA</span><input type="color" value={value.chatBorder} onChange={e=>patch({chatBorder:e.target.value})}/><code>{value.chatBorder}</code></label>
+       <label className="appearance-color"><span>Nền khu vực nội dung</span><input type="color" value={value.cardBackground} onChange={e=>patch({cardBackground:e.target.value})}/><code>{value.cardBackground}</code></label>
+       <label className="appearance-color"><span>Chữ bên trong thẻ</span><input type="color" value={value.cardText} onChange={e=>patch({cardText:e.target.value})}/><code>{value.cardText}</code></label>
+       <label className="appearance-color"><span>Nền thanh menu</span><input type="color" value={value.sidebarBackground} onChange={e=>patch({sidebarBackground:e.target.value})}/><code>{value.sidebarBackground}</code></label>
+       <label className="appearance-color"><span>Chữ thanh menu</span><input type="color" value={value.sidebarText} onChange={e=>patch({sidebarText:e.target.value})}/><code>{value.sidebarText}</code></label>
+       <label className="appearance-color"><span>Tiêu đề trang</span><input type="color" value={value.pageTitle} onChange={e=>patch({pageTitle:e.target.value})}/><code>{value.pageTitle}</code></label>
+       <label className="appearance-color"><span>Tiêu đề từng khu vực</span><input type="color" value={value.sectionTitle} onChange={e=>patch({sectionTitle:e.target.value})}/><code>{value.sectionTitle}</code></label>
+       <label className="appearance-color"><span>Nhãn trường nhập liệu</span><input type="color" value={value.fieldLabel} onChange={e=>patch({fieldLabel:e.target.value})}/><code>{value.fieldLabel}</code></label>
+       <label className="appearance-color"><span>Nội dung trường nhập</span><input type="color" value={value.fieldValue} onChange={e=>patch({fieldValue:e.target.value})}/><code>{value.fieldValue}</code></label>
+       <label className="appearance-color"><span>Chữ gợi ý trong ô nhập</span><input type="color" value={value.placeholder} onChange={e=>patch({placeholder:e.target.value})}/><code>{value.placeholder}</code></label>
+       <label className="appearance-color"><span>Nền ô nhập liệu</span><input type="color" value={value.inputBackground} onChange={e=>patch({inputBackground:e.target.value})}/><code>{value.inputBackground}</code></label>
+       <label className="appearance-color"><span>Viền ô nhập liệu</span><input type="color" value={value.inputBorder} onChange={e=>patch({inputBorder:e.target.value})}/><code>{value.inputBorder}</code></label>
+       <label className="appearance-color"><span>Nền tiêu đề bảng</span><input type="color" value={value.tableHeader} onChange={e=>patch({tableHeader:e.target.value})}/><code>{value.tableHeader}</code></label>
+       <label className="appearance-color"><span>Màu chữ nút chính</span><input type="color" value={value.buttonText} onChange={e=>patch({buttonText:e.target.value})}/><code>{value.buttonText}</code></label>
+       <label className="appearance-color"><span>Nền nhãn trạng thái</span><input type="color" value={value.badgeBackground} onChange={e=>patch({badgeBackground:e.target.value})}/><code>{value.badgeBackground}</code></label>
+       <label className="appearance-color"><span>Chữ nhãn trạng thái</span><input type="color" value={value.badgeText} onChange={e=>patch({badgeText:e.target.value})}/><code>{value.badgeText}</code></label>
+       <label className="appearance-color"><span>Nền mục đang chọn trong menu</span><input type="color" value={value.navActiveBackground} onChange={e=>patch({navActiveBackground:e.target.value})}/><code>{value.navActiveBackground}</code></label>
+       <label className="appearance-color"><span>Chữ mục đang chọn trong menu</span><input type="color" value={value.navActiveText} onChange={e=>patch({navActiveText:e.target.value})}/><code>{value.navActiveText}</code></label>
       </div>
     </div>
     <div className="appearance-section"><h4><Video size={16}/> 2. Video nền xuyên thấu</h4>

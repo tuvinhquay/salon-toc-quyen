@@ -666,3 +666,33 @@ body{min-width:320px}
 .assistant-conversation-panel{overflow:visible!important}
 .assistant-composer{position:relative!important;bottom:auto!important}
 @media(max-width:700px){.assistant-chat{max-height:none!important;min-height:0!important;overflow:visible!important}}
+
+
+/* Readability pass: bright text on dark surfaces, dark text on white cards. */
+.header-logout-button{min-height:36px;padding:0 12px;border:1px solid rgba(229,196,145,.72);border-radius:9px;background:rgba(22,18,17,.78);color:#fff!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 12px/1 inherit;cursor:pointer;white-space:nowrap}
+.header-logout-button:hover{background:#3a2922;border-color:#f0d49d}
+.header-actions{flex-wrap:wrap}
+.account-settings-link{color:#fff!important}
+.sidebar .muted-label,.sidebar .nav-group>summary,.sidebar .nav-group-links a,.sidebar .profile,.sidebar .profile small{color:#fff!important}
+.sidebar .nav-group>summary{font-weight:700}
+.sidebar .nav-group-links a{font-weight:600}
+.sidebar .nav-group-links a.selected{color:#ffe6b8!important;background:rgba(201,151,83,.2)!important}
+.sidebar .nav-group-links a span,.sidebar .nav-group summary span{color:inherit!important}
+.sidebar .workspace,.sidebar .workspace small{color:#fff!important}
+.sidebar .brand small{color:#e8d9c5!important}
+.sidebar .profile b{color:#fff!important}
+.sidebar .drawer-close,.sidebar .nav-toggle{color:#fff!important}
+.work-page .work-intro>div>small,.work-page .work-intro p,.work-page .heading small,.work-page .record-note,.work-page .field,.work-page .field label,.work-page .field>span,.work-page .list-heading label,.work-page .archive-toggle,.work-page .guide-topic summary small{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.work-page .work-intro h2,.work-page .heading h2,.work-page .list-heading h3{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.work-page .work-form,.work-page .record-list,.work-page .record,.work-page .guide-topic,.work-page .guide-quick-start,.work-page .guide-bot-card,.work-page .guide-hero,.work-page .guide-topic-content,.work-page .module-page,.work-page .notice,.work-page .empty-state{color:#201b17}
+.work-page .work-form label,.work-page .work-form .field,.work-page .work-form .field>span,.work-page .work-form legend,.work-page .record b,.work-page .record p,.work-page .record small,.work-page .guide-topic strong,.work-page .guide-topic-content,.work-page .guide-topic-content h4,.work-page .guide-topic-content li,.work-page .guide-quick-start h3,.work-page .guide-quick-start li,.work-page .guide-hero h3,.work-page .guide-hero p,.work-page .guide-bot-card h3,.work-page .guide-bot-card p{color:#201b17!important;text-shadow:none!important}
+.work-page .work-form input,.work-page .work-form select,.work-page .work-form textarea,.work-page .list-heading input,.work-page .guide-search input{color:#171411!important;background:#fff!important}
+.work-page .work-form input::placeholder,.work-page .work-form textarea::placeholder,.work-page .list-heading input::placeholder{color:#716960!important;opacity:1}
+.work-page .guide-topic summary{color:#171411!important}
+.work-page .guide-topic summary small{color:#5b5148!important;text-shadow:none!important}
+.work-page .guide-topic-content ol,.work-page .guide-topic-content ul{color:#201b17!important}
+.work-page .guide-tips{background:#f4eee5;color:#201b17}
+.work-page .guide-tips strong,.work-page .guide-tips li{color:#201b17!important}
+.work-page .guide-limit-note{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.work-page .field input,.work-page .field select,.work-page .field textarea{border-color:#b79a70!important}
+@media(max-width:700px){.header-actions{gap:8px}.header-logout-button{font-size:11px;min-height:34px;padding:0 9px}.account-settings-link{font-size:11px}}

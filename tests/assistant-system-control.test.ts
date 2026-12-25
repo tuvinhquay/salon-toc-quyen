@@ -53,6 +53,32 @@ describe('ENA system appearance control', () => {
     expect(JSON.parse(values.get('salon-appearance-v1') || '{}').chatBorder).toBe('#171717')
   })
 
+  it('changes the ENA heading label to bright white when asked directly', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('Em đổi màu sáng trắng cho dòng ENA · TRỢ LÝ QUẢN LÝ TIỆM')
+    expect(answer).toContain('chữ tiêu đề ENA màu trắng sáng')
+    const saved = JSON.parse(values.get('salon-appearance-v1') || '{}')
+    expect(saved.text).toBe('#ffffff')
+    expect(saved.muted).toBe('#f5f5f5')
+  })
+
+  it('changes a specific field-label color using a requested hex code', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('Đổi nhãn trường nhập sang màu #ff0000')
+    expect(answer).toContain('nhãn trường nhập')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').fieldLabel).toBe('#ff0000')
+  })
+
   it('does not claim source-code changes were completed', () => {
     const answer = executeEnaSystemControl('Đổi tên tính năng quản lý kho và thêm icon 3D')
     expect(answer).toContain('chưa tự sửa')
