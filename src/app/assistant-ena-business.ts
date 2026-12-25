@@ -173,7 +173,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const service = serviceMatches[0]
     const endAt = iso(new Date(Date.parse(startAt) + service.durationMinutes * 60_000))
     const customer = customerMatches[0]
-    const overlaps = (await listAppointments(actor)).some(row => row.status !== 'cancelled' && row.status !== 'no_show' && Date.parse(startAt) < Date.parse(row.endAt) && Date.parse(endAt) > Date.parse(row.startAt))
+    const overlaps = (await listAppointments(actor)).some(row => row.customerId === customer.id && row.status !== 'cancelled' && row.status !== 'no_show' && Date.parse(startAt) < Date.parse(row.endAt) && Date.parse(endAt) > Date.parse(row.startAt))
     if (overlaps) return null
     const input: AppointmentInput = { customerId: customer.id, customerNameSnapshot: customer.fullName, customerPhoneSnapshot: customer.phone, startAt, endAt, serviceIds: [service.id], depositAmount: 0, notes: '' }
     return { kind: 'appointment', input, preview: 'Tạo lịch hẹn cho ' + customer.fullName + ' · ' + service.name + ' · ' + new Date(startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }
