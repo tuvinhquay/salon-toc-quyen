@@ -208,7 +208,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   if (/(thiet lap|tao|cap nhat) chinh sach thue/.test(q)) {
     const nameMatch = prompt.match(/(?:chính sách thuế|chinh sach thue)\s+(.+?)(?=\s+(?:thuế suất|thue suat|mức thuế|muc thue|bao gồm|bao gom|chưa gồm|chua gom))/i)
     const rateMatch = prompt.match(/(?:thuế suất|thue suat|mức thuế|muc thue)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%/i)
-    const inclusive = /(?:đã gồm|da gom|bao gồm thuế|bao gom thue)/i.test(prompt) ? true : /(?:chưa gồm|chua gom|chưa bao gồm|chua bao gom)/i.test(prompt) ? false : null
+    const inclusive = /(?:chưa gồm|chua gom|chưa bao gồm|chua bao gom)/i.test(prompt) ? false : /(?:đã gồm|da gom|bao gồm thuế|bao gom thue)/i.test(prompt) ? true : null
     if (!nameMatch || !rateMatch || inclusive === null) return null
     const ratePercent = Number(rateMatch[1].replace(',', '.'))
     if (!Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) return null
