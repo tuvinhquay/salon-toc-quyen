@@ -59,6 +59,29 @@ describe('ENA validated business drafts', () => {
     expect(draft.preview).toContain('421.200')
   })
 
+  it('adds an explicit employee, discount and material consumption to a service invoice line', async () => {
+    const draft = await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; dịch vụ Cắt tóc số lượng 1 nhân viên Trần Minh chiết khấu 20.000 đồng vật tư Dầu gội số lượng 0.5', actor, now)
+    expect(draft?.kind).toBe('invoice')
+    if (draft?.kind !== 'invoice') throw new Error('Expected invoice draft')
+    const line = draft.input.lines[0]
+    expect(line.employeeId).toBe('employee-minh')
+    expect(line.discountVnd).toBe(20000)
+    expect(line.consumptions).toEqual([{ productId: 'product-shampoo', quantity: 0.5 }])
+    expect(draft.preview).toContain('giảm 20.000')
+    expect(draft.preview).toContain('nhân viên Trần Minh')
+    expect(draft.preview).toContain('vật tư Dầu gội')
+    expect(draft.preview).toContain('140.400')
+  })
+
+  it('applies a product-line discount before calculating tax and rejects discounts above the line value', async () => {
+    const draft = await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; sản phẩm Dầu gội số lượng 2 chiết khấu 10.000 đồng', actor, now)
+    expect(draft?.kind).toBe('invoice')
+    if (draft?.kind !== 'invoice') throw new Error('Expected invoice draft')
+    expect(draft.input.lines[0].discountVnd).toBe(10000)
+    expect(draft.preview).toContain('248.400')
+    expect(await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; sản phẩm Dầu gội số lượng 1 chiết khấu 200.000 đồng', actor, now)).toBeNull()
+  })
+
   it('does not draft a product invoice when available stock is insufficient', async () => {
     expect(await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; sản phẩm Dầu gội số lượng 20', actor, now)).toBeNull()
   })
