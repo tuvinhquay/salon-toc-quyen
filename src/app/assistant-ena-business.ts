@@ -202,23 +202,37 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
-    const orderMatch = prompt.match(/(?:đơn|don)\s+([a-z0-9-]+)/i)
-    const productMatch = prompt.match(/(?:sản phẩm|san pham|mặt hàng|mat hang)\s+(.+?)(?=\s+(?:số lượng|so luong))/i)
-    const quantityMatch = prompt.match(/(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i)
-    const lotMatch = prompt.match(/(?:mã lô|ma lo)\s*[:=]?\s*([a-z0-9-]+)/i)
-    if (!orderMatch || !productMatch || !quantityMatch) return null
+    const orderMatch = prompt.match(/(?:đơn|don)\\s+([a-z0-9-]+)/i)
+    if (!orderMatch || orderMatch.index === undefined) return null
+    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\\s:,-]+/, '')
+    const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
+    if (!segments.length || segments.length > 200) return null
+    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)(?:\\s+(?:mã lô|ma lo)\\s*[:=]?\\s*([a-z0-9-]+))?/i
+    const parsedLines = segments.map(segment => segment.match(linePattern))
+    if (parsedLines.some(line => !line)) return null
     const orders = await listPurchaseOrders(actor)
     const order = orders.find(row => row.orderNumber.toLocaleLowerCase('vi') === orderMatch[1].toLocaleLowerCase('vi'))
     if (!order || !['submitted', 'partially_received'].includes(order.status)) return null
-    const line = order.lines.find(row => normalize(row.productNameSnapshot) === normalize(productMatch[1]))
-    if (!line) return null
-    const quantity = Number(quantityMatch[1].replace(',', '.'))
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > line.quantity - line.receivedQuantity) return null
     const products = await listProducts(actor)
-    const product = products.find(row => row.id === line.productId)
-    if (!product || (product.trackingMode === 'lot' && !lotMatch)) return null
-    const input: ReceivePurchaseOrderInput = { purchaseOrderId: order.id, lines: [{ productId: line.productId, quantity, lotCode: lotMatch?.[1] ?? '', expiresAt: null }] }
-    return { kind: 'receive-order', input, preview: 'Nhận hàng đơn ' + order.orderNumber + ' · ' + product.name + ' · ' + quantity + ' ' + product.unit + (lotMatch ? ' · mã lô ' + lotMatch[1] : '') + ' · giá vốn ' + vnd(line.unitCostVnd) }
+    const lines: ReceivePurchaseOrderInput['lines'] = []
+    const productIds = new Set<string>()
+    for (const match of parsedLines) {
+      if (!match) return null
+      const line = order.lines.find(row => normalize(row.productNameSnapshot) === normalize(match[1]))
+      if (!line || productIds.has(line.productId)) return null
+      const quantity = Number(match[2].replace(',', '.'))
+      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > line.quantity - line.receivedQuantity) return null
+      const product = products.find(row => row.id === line.productId && row.active)
+      const lotCode = match[3] ?? ''
+      if (!product || (product.trackingMode === 'lot' && !lotCode)) return null
+      productIds.add(line.productId)
+      lines.push({ productId: line.productId, quantity, lotCode, expiresAt: null })
+    }
+    const previewLines = lines.map(line => {
+      const product = products.find(row => row.id === line.productId)!
+      return product.name + ' · nhận ' + line.quantity + ' ' + product.unit + (line.lotCode ? ' · mã lô ' + line.lotCode : '')
+    })
+    return { kind: 'receive-order', input: { purchaseOrderId: order.id, lines }, preview: 'Nhận hàng đơn ' + order.orderNumber + '\\n' + previewLines.join('\\n') }
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach thue/.test(q)) {
