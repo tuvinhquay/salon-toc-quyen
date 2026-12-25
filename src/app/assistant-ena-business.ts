@@ -1,6 +1,6 @@
 import type { ActorContext } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
-import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
+import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
@@ -85,15 +85,15 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(lap|tao) hoa don/.test(q)) {
-    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\\s+(.+?)(?=\\s*(?:;|(?:dịch vụ|dich vu|sản phẩm|san pham)\\s+))/i)
+    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\s+(.+?)(?=\s*(?:;|(?:dịch vụ|dich vu|sản phẩm|san pham)\s+))/i)
     if (!customerMatch || customerMatch.index === undefined) return null
     const customers = await listCustomers(actor)
     const customerMatches = customers.filter(row => !row.archivedAt && normalize(row.fullName) === normalize(customerMatch[1]))
     if (customerMatches.length !== 1) return null
-    const tail = prompt.slice(customerMatch.index + customerMatch[0].length).replace(/^[\\s;,:-]+/, '')
+    const tail = prompt.slice(customerMatch.index + customerMatch[0].length).replace(/^[\s;,:-]+/, '')
     const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
     if (!segments.length || segments.length > 200) return null
-    const linePattern = /^(dịch vụ|dich vu|sản phẩm|san pham)\\s+(.+?)(?:\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?))?$/i
+    const linePattern = /^(dịch vụ|dich vu|sản phẩm|san pham)\s+(.+?)(?:\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?))?$/i
     const parsedLines = segments.map(segment => segment.match(linePattern))
     if (parsedLines.some(line => !line)) return null
     const services = await listServices(actor)
@@ -113,7 +113,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
       } else {
         const matches = products.filter(row => row.active && normalize(row.name) === normalize(match[2]))
         if (matches.length !== 1 || matches[0].salePriceVnd === undefined || references.has('product:' + matches[0].id)) return null
-        const lots = await (await import('../db/repositories')).listInventoryLots(actor, matches[0].id)
+        const lots = await listInventoryLots(actor, matches[0].id)
         const available = lots.filter(lot => lot.status === 'active' && (!lot.expiresAt || Date.parse(lot.expiresAt) > now.getTime())).reduce((sum, lot) => sum + lot.quantityRemaining, 0)
         if (available < quantity) return null
         references.add('product:' + matches[0].id)
@@ -136,7 +136,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const invoiceNumber = 'ENA-' + now.getTime().toString(36).toUpperCase()
     const input: InvoiceInput = { invoiceNumber, customerId: customer.id, customerNameSnapshot: customer.fullName, customerPhoneSnapshot: customer.phone, issuedAt, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines }
     const previewLines = lines.map(line => line.description + ' · ' + line.quantity + ' × ' + vnd(line.unitPriceVnd))
-    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + '\\n' + previewLines.join('\\n') + '\\nTạm tính: ' + vnd(subtotal) + ' · thuế: ' + vnd(tax) + ' · tổng: ' + vnd(total) }
+    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + '\n' + previewLines.join('\n') + '\nTạm tính: ' + vnd(subtotal) + ' · thuế: ' + vnd(tax) + ' · tổng: ' + vnd(total) }
   }
 
   if (/(ghi nhan|nhan|thu) thanh toan/.test(q) && /hoa don/.test(q)) {
