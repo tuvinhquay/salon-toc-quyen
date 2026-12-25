@@ -45,6 +45,15 @@ describe('ENA validated business drafts', () => {
     expect(draft.nextStatus).toBe('cancelled')
   })
 
+  it('reschedules one exact appointment and preserves its duration', async () => {
+    const draft = await parseEnaBusinessDraft('Đổi lịch hẹn của khách Nguyễn Văn A ngày 26/12 lúc 10:00 sang ngày 27/12 lúc 14:00', actor, now)
+    expect(draft?.kind).toBe('appointment-reschedule')
+    if (draft?.kind !== 'appointment-reschedule') throw new Error('Expected appointment-reschedule draft')
+    expect(draft.appointmentId).toBe('appointment-1')
+    expect(draft.input.startAt).toBe('2026-12-27T07:00:00.000Z')
+    expect(draft.input.endAt).toBe('2026-12-27T07:30:00.000Z')
+  })
+
   it('does not change an appointment when date or time is missing', async () => {
     expect(await parseEnaBusinessDraft('Hủy lịch hẹn cho khách Nguyễn Văn A', actor, now)).toBeNull()
   })
@@ -101,6 +110,16 @@ describe('ENA validated business drafts', () => {
     if (draft?.kind !== 'shift') throw new Error('Expected shift cancellation draft')
     expect(draft.key).toBe('shift-minh')
     expect(draft.input.status).toBe('cancelled')
+  })
+
+  it('changes the time of one exact scheduled employee shift', async () => {
+    const draft = await parseEnaBusinessDraft('Đổi ca làm cho nhân viên Trần Minh ngày 26/12 từ 10:00 đến 18:00 sang từ 12:00 đến 20:00', actor, now)
+    expect(draft?.kind).toBe('shift')
+    if (draft?.kind !== 'shift') throw new Error('Expected shift change draft')
+    expect(draft.key).toBe('shift-minh')
+    expect(draft.input.startAt).toBe('2026-12-26T05:00:00.000Z')
+    expect(draft.input.endAt).toBe('2026-12-26T13:00:00.000Z')
+    expect(draft.preview).toContain('Đổi ca làm')
   })
 
   it('updates an exact employee record and preserves its identity', async () => {
