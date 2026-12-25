@@ -36,6 +36,7 @@ const guideTriggers = /(huong dan|chi toi|cach su dung|su dung app|su dung ung d
 
 export function isGuideQuestion(question: string): boolean {
   const q = normalizeGuideText(question)
+  if (/ngay sinh cua/.test(q) && !/(q 89|q89)/.test(q)) return false
   return /(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89)/.test(q) || guideTriggers.test(q) || guideTopics.some(topic => topic.keywords.some(keyword => q.includes(normalizeGuideText(keyword))) && /(cach|lam sao|huong dan|su dung|la gi|o dau|the nao|giup)/.test(q))
 }
 
