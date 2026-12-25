@@ -36,12 +36,12 @@ const guideTriggers = /(huong dan|chi toi|cach su dung|su dung app|su dung ung d
 
 export function isGuideQuestion(question: string): boolean {
   const q = normalizeGuideText(question)
-  return /(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89|sinh vao luc nao|ngay sinh cua)/.test(q) || guideTriggers.test(q) || guideTopics.some(topic => topic.keywords.some(keyword => q.includes(normalizeGuideText(keyword))) && /(cach|lam sao|huong dan|su dung|la gi|o dau|the nao|giup)/.test(q))
+  return /(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89)/.test(q) || guideTriggers.test(q) || guideTopics.some(topic => topic.keywords.some(keyword => q.includes(normalizeGuideText(keyword))) && /(cach|lam sao|huong dan|su dung|la gi|o dau|the nao|giup)/.test(q))
 }
 
 export function answerFromGuide(question: string): string | null {
   const q = normalizeGuideText(question)
-  if (/(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89|sinh vao luc nao|ngay sinh cua)/.test(q)) {
+  if (/(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89)/.test(q)) {
     return [
       '**Người phát triển ứng dụng TÓC QUYỀN**',
       'Q-89 là bí danh của người phát triển ứng dụng TÓC QUYỀN. Tên là Quay, sinh năm 1989, người Việt gốc Hoa, nơi sinh Bình Thuận. Đây là thông tin giới thiệu chỉ trả lời khi người dùng hỏi trực tiếp về người tạo ra ENA hoặc Q-89; em không tự đưa thông tin này ra khi chào hỏi hay trong các câu trả lời không liên quan.',
