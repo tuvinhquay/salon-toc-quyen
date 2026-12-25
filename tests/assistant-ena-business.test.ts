@@ -10,8 +10,8 @@ vi.mock('../src/db/repositories', () => ({
   listPayments: vi.fn(async () => []),
   listRefunds: vi.fn(async () => []),
   listShifts: vi.fn(async () => []),
-  listProducts: vi.fn(async () => []),
-  listSuppliers: vi.fn(async () => []),
+  listProducts: vi.fn(async () => [{ id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple' }]),
+  listSuppliers: vi.fn(async () => [{ id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null }]),
   listPurchaseOrders: vi.fn(async () => []),
   listTaxPolicies: vi.fn(async () => []),
   listCommissionPolicies: vi.fn(async () => []),
@@ -75,6 +75,15 @@ describe('ENA validated business drafts', () => {
 
   it('does not draft a supplier without a name', async () => {
     expect(await parseEnaBusinessDraft('Thêm nhà cung cấp', actor, now)).toBeNull()
+  })
+
+  it('creates a purchase-order draft only for one exact supplier and active product', async () => {
+    const draft = await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp Nhà phân phối ABC mã đơn PO-2026-01 sản phẩm Dầu gội số lượng 10 giá nhập 50.000 đồng', actor, now)
+    expect(draft?.kind).toBe('purchase-order')
+    if (draft?.kind !== 'purchase-order') throw new Error('Expected purchase-order draft')
+    expect(draft.input.orderNumber).toBe('PO-2026-01')
+    expect(draft.input.lines[0].quantity).toBe(10)
+    expect(draft.input.lines[0].unitCostVnd).toBe(50000)
   })
 
   it('does not draft a purchase order without supplier, product, quantity, cost and order number', async () => {
