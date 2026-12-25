@@ -346,7 +346,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/ngung chinh sach thue/.test(q)) {
-    const nameMatch = prompt.match(/ngừng chính sách thuế\\s+(.+)$/i)
+    const nameMatch = prompt.match(/ngừng chính sách thuế\s+(.+)$/i)
     if (!nameMatch) return null
     const policies = await listTaxPolicies(actor)
     const matches = policies.filter(row => row.active && normalize(row.name) === normalize(nameMatch[1]))
@@ -372,8 +372,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/ngung chinh sach hoa hong/.test(q)) {
-    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+)$/i)
-    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\\s+(.+)$/i)
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+)$/i)
+    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\s+(.+)$/i)
     if (!employeeMatch && !serviceMatch) return null
     const employees = employeeMatch ? await listEmployees(actor) : []
     const services = serviceMatch ? await listServices(actor) : []
