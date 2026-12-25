@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
+
+const actor = { salonId: 'salon-test', actorId: 'owner-test', deviceId: 'device-test' }
+const now = new Date('2026-12-25T03:00:00.000Z')
+
+describe('ENA validated business drafts', () => {
+  it('creates an employee draft only when name and role are explicit', async () => {
+    const draft = await parseEnaBusinessDraft('Thêm nhân viên Nguyễn Văn An vai trò thợ chính, số điện thoại 0901234567', actor, now)
+    expect(draft?.kind).toBe('employee')
+    if (draft?.kind !== 'employee') throw new Error('Expected employee draft')
+    expect(draft.input.fullName).toBe('Nguyễn Văn An')
+    expect(draft.input.role).toBe('stylist')
+    expect(draft.input.phone).toBe('0901234567')
+  })
+
+  it('does not guess an employee role', async () => {
+    expect(await parseEnaBusinessDraft('Thêm nhân viên Nguyễn Văn An', actor, now)).toBeNull()
+  })
+
+  it('creates an expense draft only with amount, category and payment method', async () => {
+    const draft = await parseEnaBusinessDraft('Ghi khoản chi tiền điện, số tiền 500.000 đồng, thanh toán bằng chuyển khoản', actor, now)
+    expect(draft?.kind).toBe('expense')
+    if (draft?.kind !== 'expense') throw new Error('Expected expense draft')
+    expect(draft.input.category).toBe('tiền điện')
+    expect(draft.input.amountVnd).toBe(500000)
+    expect(draft.input.method).toBe('bank_transfer')
+  })
+
+  it('does not guess expense payment method or amount', async () => {
+    expect(await parseEnaBusinessDraft('Ghi khoản chi tiền điện số tiền 500.000 đồng', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Ghi khoản chi tiền điện bằng tiền mặt', actor, now)).toBeNull()
+  })
+
+  it('does not interpret ordinary discussion as a write action', async () => {
+    expect(await parseEnaBusinessDraft('Hôm nay doanh thu và chi phí thế nào?', actor, now)).toBeNull()
+  })
+})
