@@ -374,7 +374,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   if (/ngung chinh sach hoa hong/.test(q)) {
     const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+)$/i)
     const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\s+(.+)$/i)
-    if (!employeeMatch && !serviceMatch) return null
+    const globalScope = /toàn salon|toan salon|toàn bộ nhân viên|toan bo nhan vien|tất cả nhân viên|tat ca nhan vien/i.test(prompt)
+    if ((!employeeMatch && !serviceMatch && !globalScope) || (globalScope && (employeeMatch || serviceMatch))) return null
     const employees = employeeMatch ? await listEmployees(actor) : []
     const services = serviceMatch ? await listServices(actor) : []
     const employeeMatches = employeeMatch ? employees.filter(row => normalize(row.fullName) === normalize(employeeMatch[1])) : []
@@ -386,7 +387,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (matches.length !== 1) return null
     const policy = matches[0]
     const input: CommissionPolicyInput = { employeeId: policy.employeeId, serviceId: policy.serviceId, mode: policy.mode, value: policy.value, effectiveFrom: policy.effectiveFrom, effectiveTo: policy.effectiveTo, active: false }
-    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ')
+    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ') || 'toàn salon'
     return { kind: 'commission-policy', key: policy.id, input, preview: 'Ngừng áp dụng chính sách hoa hồng ' + target }
   }
 
@@ -394,8 +395,9 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+?)(?=\s+(?:cho dịch vụ|cho dich vu|hoa hồng|hoa hong))/i)
     const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\s+(.+?)(?=\s+(?:hoa hồng|hoa hong))/i)
     const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:là|la|mức|muc)?\s*(\d+(?:[.,]\d+)?)\s*%/i)
+    const globalScope = /toàn salon|toan salon|toàn bộ nhân viên|toan bo nhan vien|tất cả nhân viên|tat ca nhan vien/i.test(prompt)
     const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:cố định|co dinh)\s*([\d.,]+)\s*(?:đồng|dong|vnd)?/i)
-    if (!employeeMatch && !serviceMatch) return null
+    if ((!employeeMatch && !serviceMatch && !globalScope) || (globalScope && (employeeMatch || serviceMatch))) return null
     const employees = employeeMatch ? await listEmployees(actor) : []
     const services = serviceMatch ? await listServices(actor) : []
     const employeeMatches = employeeMatch ? employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(employeeMatch[1])) : []
@@ -410,7 +412,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const existing = await listCommissionPolicies(actor)
     const matches = existing.filter(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
     if (matches.length > 1) return null
-    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ')
+    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ') || 'toàn salon'
     return { kind: 'commission-policy', input, key: matches[0]?.id, preview: (matches.length ? 'Cập nhật' : 'Thiết lập') + ' hoa hồng ' + target + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
   }
 
