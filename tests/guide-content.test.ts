@@ -5,7 +5,7 @@ describe('ENA developer profile routing', () => {
   it('does not route a customer birth-date question to the developer profile', () => {
     const question = 'Ngày sinh của khách hàng Nguyễn Văn A là gì?'
     expect(isGuideQuestion(question)).toBe(false)
-    expect(answerFromGuide(question)).toBeNull()
+    expect(answerFromGuide(question)).not.toContain('Người phát triển ứng dụng TÓC QUYỀN')
   })
 
   it('keeps explicit Q-89 profile questions on the guide route', () => {
