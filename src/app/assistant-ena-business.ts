@@ -157,7 +157,8 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const saved = await saveShift(actor, draft.input)
     const verified = (await listShifts(actor)).find(row => row.id === saved.id)
     if (!verified || verified.startAt !== draft.input.startAt || verified.endAt !== draft.input.endAt) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được ca làm.')
-    return 'Đã xếp ca cho nhân viên ' + verified.employeeId + '. Ca làm đã được đọc lại để xác minh.'
+    const employee = (await listEmployees(actor)).find(row => row.id === verified.employeeId)
+    return 'Đã xếp ca cho ' + (employee?.fullName ?? 'nhân viên') + '. Ca làm đã được đọc lại để xác minh.'
   }
   if (draft.kind === 'invoice') {
     const saved = await createInvoice(actor, draft.input)
