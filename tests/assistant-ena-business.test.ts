@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/db/repositories', () => ({
-  listEmployees: vi.fn(async () => []),
+  listEmployees: vi.fn(async () => [{ id: 'employee-minh', fullName: 'Trần Minh', status: 'active' }]),
   listCustomers: vi.fn(async () => []),
   listServices: vi.fn(async () => []),
   listAppointments: vi.fn(async () => []),
@@ -21,8 +21,8 @@ vi.mock('../src/db/repositories', () => ({
     { productId: 'product-dye', productNameSnapshot: 'Thuốc nhuộm', quantity: 5, receivedQuantity: 0, unitCostVnd: 100000 },
     { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
   ] }]),
-  listTaxPolicies: vi.fn(async () => []),
-  listCommissionPolicies: vi.fn(async () => []),
+  listTaxPolicies: vi.fn(async () => [{ id: 'tax-vat', name: 'VAT', active: true, effectiveTo: null }]),
+  listCommissionPolicies: vi.fn(async () => [{ id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, active: true, effectiveTo: null }]),
 }))
 import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
 
@@ -64,6 +64,14 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.openingFloatVnd).toBe(1000000)
   })
 
+  it('updates an exact supplier record rather than creating a duplicate', async () => {
+    const draft = await parseEnaBusinessDraft('Cập nhật nhà cung cấp Nhà phân phối ABC, số điện thoại 0912345678, địa chỉ 456 Đường B', actor, now)
+    expect(draft?.kind).toBe('supplier')
+    if (draft?.kind !== 'supplier') throw new Error('Expected supplier update draft')
+    expect(draft.key).toBe('supplier-abc')
+    expect(draft.input.phone).toBe('0912345678')
+  })
+
   it('creates a supplier draft from an exact name and optional contact details', async () => {
     const draft = await parseEnaBusinessDraft('Thêm nhà cung cấp Công ty ABC, số điện thoại 0901234567, địa chỉ 123 Đường A', actor, now)
     expect(draft?.kind).toBe('supplier')
@@ -79,6 +87,7 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.name).toBe('VAT')
     expect(draft.input.ratePercent).toBe(8)
     expect(draft.input.inclusive).toBe(false)
+    expect(draft.key).toBe('tax-vat')
   })
 
   it('does not draft a supplier without a name', async () => {
@@ -131,6 +140,14 @@ describe('ENA validated business drafts', () => {
   it('does not invent tax inclusion treatment or a tax rate', async () => {
     expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT thuế suất 8%', actor, now)).toBeNull()
     expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT đã gồm thuế', actor, now)).toBeNull()
+  })
+
+  it('updates an existing commission policy for an exact employee', async () => {
+    const draft = await parseEnaBusinessDraft('Cập nhật chính sách hoa hồng cho nhân viên Trần Minh hoa hồng 12%', actor, now)
+    expect(draft?.kind).toBe('commission-policy')
+    if (draft?.kind !== 'commission-policy') throw new Error('Expected commission update draft')
+    expect(draft.key).toBe('commission-minh')
+    expect(draft.input.value).toBe(12)
   })
 
   it('does not create commission without an exact employee/service and explicit rate', async () => {
