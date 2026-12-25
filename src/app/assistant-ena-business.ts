@@ -165,13 +165,13 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(dat|tao|lap) don mua hang/.test(q)) {
-    const supplierMatch = prompt.match(/(?:từ nhà cung cấp|tu nha cung cap|nhà cung cấp|nha cung cap)\\s+(.+?)(?=\\s+(?:mã đơn|ma don|số đơn|so don)|$)/i)
-    const orderMatch = prompt.match(/(?:mã đơn|ma don|số đơn|so don)\\s*[:=]?\\s*([a-z0-9-]+)/i)
+    const supplierMatch = prompt.match(/(?:từ nhà cung cấp|tu nha cung cap|nhà cung cấp|nha cung cap)\s+(.+?)(?=\s+(?:mã đơn|ma don|số đơn|so don)|$)/i)
+    const orderMatch = prompt.match(/(?:mã đơn|ma don|số đơn|so don)\s*[:=]?\s*([a-z0-9-]+)/i)
     if (!supplierMatch || !orderMatch || orderMatch.index === undefined) return null
-    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\\s:,-]+/, '')
+    const tail = prompt.slice(orderMatch.index + orderMatch[0].length).replace(/^[\s:,-]+/, '')
     const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
     if (!segments.length || segments.length > 200) return null
-    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\\s+(.+?)\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?)\\s+(?:giá nhập|gia nhap|đơn giá|don gia|giá vốn|gia von)\\s*[:=]?\\s*([\\d.,]+)\\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)/i
+    const linePattern = /(?:sản phẩm|san pham|mặt hàng|mat hang)\s+(.+?)\s+(?:số lượng|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s+(?:giá nhập|gia nhap|đơn giá|don gia|giá vốn|gia von)\s*[:=]?\s*([\d.,]+)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnd)/i
     const parsedLines = segments.map(segment => segment.match(linePattern))
     if (parsedLines.some(line => !line)) return null
     const suppliers = await listSuppliers(actor)
@@ -198,7 +198,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
       const product = products.find(row => row.id === line.productId)!
       return product.name + ' · ' + line.quantity + ' ' + product.unit + ' × ' + vnd(line.unitCostVnd)
     })
-    return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + '\\n' + previewLines.join('\\n') + '\\nTổng tiền: ' + vnd(Math.round(total)) }
+    return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + '\n' + previewLines.join('\n') + '\nTổng tiền: ' + vnd(Math.round(total)) }
   }
 
   if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
