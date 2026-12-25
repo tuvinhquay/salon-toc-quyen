@@ -1,0 +1,85 @@
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../src/db/repositories', () => ({
+  listEmployees: vi.fn(async () => []),
+  listCustomers: vi.fn(async () => []),
+  listServices: vi.fn(async () => []),
+  listAppointments: vi.fn(async () => []),
+  listCashSessions: vi.fn(async () => []),
+  listInvoices: vi.fn(async () => []),
+  listPayments: vi.fn(async () => []),
+  listRefunds: vi.fn(async () => []),
+  listShifts: vi.fn(async () => []),
+  listProducts: vi.fn(async () => []),
+  listSuppliers: vi.fn(async () => []),
+  listPurchaseOrders: vi.fn(async () => []),
+  listTaxPolicies: vi.fn(async () => []),
+  listCommissionPolicies: vi.fn(async () => []),
+}))
+import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
+
+const actor = { salonId: 'salon-test', actorId: 'owner-test', deviceId: 'device-test' }
+const now = new Date('2026-12-25T03:00:00.000Z')
+
+describe('ENA validated business drafts', () => {
+  it('creates an employee draft only when name and role are explicit', async () => {
+    const draft = await parseEnaBusinessDraft('Thêm nhân viên Nguyễn Văn An vai trò thợ chính, số điện thoại 0901234567', actor, now)
+    expect(draft?.kind).toBe('employee')
+    if (draft?.kind !== 'employee') throw new Error('Expected employee draft')
+    expect(draft.input.fullName).toBe('Nguyễn Văn An')
+    expect(draft.input.role).toBe('stylist')
+    expect(draft.input.phone).toBe('0901234567')
+  })
+
+  it('does not guess an employee role', async () => {
+    expect(await parseEnaBusinessDraft('Thêm nhân viên Nguyễn Văn An', actor, now)).toBeNull()
+  })
+
+  it('creates an expense draft only with amount, category and payment method', async () => {
+    const draft = await parseEnaBusinessDraft('Ghi khoản chi tiền điện, số tiền 500.000 đồng, thanh toán bằng chuyển khoản', actor, now)
+    expect(draft?.kind).toBe('expense')
+    if (draft?.kind !== 'expense') throw new Error('Expected expense draft')
+    expect(draft.input.category).toBe('tiền điện')
+    expect(draft.input.amountVnd).toBe(500000)
+    expect(draft.input.method).toBe('bank_transfer')
+  })
+
+  it('does not guess expense payment method or amount', async () => {
+    expect(await parseEnaBusinessDraft('Ghi khoản chi tiền điện số tiền 500.000 đồng', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Ghi khoản chi tiền điện bằng tiền mặt', actor, now)).toBeNull()
+  })
+
+  it('creates a cash-session draft only with an explicit opening float', async () => {
+    const draft = await parseEnaBusinessDraft('Mở ca thu ngân với tiền đầu ca 1 triệu đồng', actor, now)
+    expect(draft?.kind).toBe('cash-open')
+    if (draft?.kind !== 'cash-open') throw new Error('Expected cash-open draft')
+    expect(draft.input.openingFloatVnd).toBe(1000000)
+  })
+
+  it('does not draft a supplier without a name', async () => {
+    expect(await parseEnaBusinessDraft('Thêm nhà cung cấp', actor, now)).toBeNull()
+  })
+
+  it('does not draft a purchase order without supplier, product, quantity, cost and order number', async () => {
+    expect(await parseEnaBusinessDraft('Đặt đơn mua hàng sản phẩm dầu gội số lượng 10', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp ABC sản phẩm dầu gội số lượng 10 mã đơn PO-01', actor, now)).toBeNull()
+  })
+
+  it('does not draft receiving without a purchase order and exact quantity', async () => {
+    expect(await parseEnaBusinessDraft('Nhập hàng theo đơn PO-01 sản phẩm dầu gội', actor, now)).toBeNull()
+  })
+
+  it('does not invent tax inclusion treatment or a tax rate', async () => {
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT thuế suất 8%', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT đã gồm thuế', actor, now)).toBeNull()
+  })
+
+  it('does not create commission without an exact employee/service and explicit rate', async () => {
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng 10%', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng cho nhân viên An', actor, now)).toBeNull()
+  })
+
+  it('does not interpret ordinary discussion as a write action', async () => {
+    expect(await parseEnaBusinessDraft('Hôm nay doanh thu và chi phí thế nào?', actor, now)).toBeNull()
+  })
+})
