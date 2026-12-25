@@ -1,6 +1,6 @@
 import type { ActorContext } from '../db/types'
-import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput } from '../db/schema'
-import { addPayment, createExpense, createInvoice, listCustomers, listEmployees, listInvoices, listPayments, listServices, listShifts, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
+import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput } from '../db/schema'
+import { addPayment, closeCashSession, createExpense, createInvoice, listCashSessions, listCustomers, listEmployees, listInvoices, listPayments, listRefunds, listServices, listShifts, openCashSession, refundPayment, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
@@ -8,6 +8,9 @@ export type EnaBusinessDraft =
   | { kind: 'shift'; input: ShiftInput; preview: string }
   | { kind: 'invoice'; input: InvoiceInput; preview: string }
   | { kind: 'payment'; input: PaymentInput; preview: string }
+  | { kind: 'refund'; input: RefundInput; preview: string }
+  | { kind: 'cash-open'; input: CashSessionOpenInput; preview: string }
+  | { kind: 'cash-close'; input: CashSessionCloseInput; preview: string }
   | { kind: 'expense'; input: ExpenseInput; preview: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -105,6 +108,40 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'payment', input, preview: 'Ghi nhận thanh toán hóa đơn ' + invoice.invoiceNumber + ' · ' + vnd(amountVnd) + ' · ' + (method === 'cash' ? 'tiền mặt' : method === 'bank_transfer' ? 'chuyển khoản' : 'thẻ') }
   }
 
+  if (/(mo ca thu ngan|bat dau ca thu ngan)/.test(q)) {
+    const openingFloatVnd = parseMoney(prompt)
+    if (openingFloatVnd === null) return null
+    const input: CashSessionOpenInput = { openingFloatVnd, openedAt: iso(now), notes: 'Mở ca thu ngân theo yêu cầu đã xác nhận qua ENA' }
+    return { kind: 'cash-open', input, preview: 'Mở ca thu ngân với tiền đầu ca ' + vnd(openingFloatVnd) }
+  }
+
+  if (/(dong ca thu ngan|ket ca thu ngan)/.test(q)) {
+    const countedCashVnd = parseMoney(prompt)
+    if (countedCashVnd === null) return null
+    const sessions = await listCashSessions(actor)
+    const open = sessions.filter(row => row.status === 'open')
+    if (open.length !== 1) return null
+    const input: CashSessionCloseInput = { cashSessionId: open[0].id, countedCashVnd, closedAt: iso(now), notes: 'Đóng ca thu ngân theo yêu cầu đã xác nhận qua ENA' }
+    return { kind: 'cash-close', input, preview: 'Đóng ca thu ngân · tiền mặt kiểm đếm ' + vnd(countedCashVnd) }
+  }
+
+  if (/(hoan tien|tra lai tien)/.test(q) && /hoa don/.test(q)) {
+    const invoiceMatch = prompt.match(/hóa đơn\\s+([a-z0-9-]+)/i)
+    const amountVnd = parseMoney(prompt)
+    const reasonMatch = prompt.match(/(?:lý do|ly do)\\s+(.+?)(?=\\s+(?:bằng tiền mặt|bang tien mat|chuyển khoản|chuyen khoan|bằng thẻ|bang the)|$)/i)
+    const method = /tiền mặt|tien mat|cash/i.test(prompt) ? 'cash' : /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer' : /thẻ|the|card/i.test(prompt) ? 'card' : null
+    if (!invoiceMatch || !amountVnd || !reasonMatch || !method) return null
+    const invoices = await listInvoices(actor)
+    const invoice = invoices.find(row => row.invoiceNumber.toLocaleLowerCase('vi') === invoiceMatch[1].toLocaleLowerCase('vi'))
+    if (!invoice) return null
+    const payments = (await listPayments(actor)).filter(row => row.invoiceId === invoice.id && row.status !== 'void')
+    const refunds = await listRefunds(actor)
+    const refundable = payments.map(payment => ({ payment, remaining: payment.amountVnd - refunds.filter(refund => refund.paymentId === payment.id).reduce((sum, refund) => sum + refund.amountVnd, 0) })).filter(row => row.remaining > 0)
+    if (refundable.length !== 1 || amountVnd > refundable[0].remaining) return null
+    const input: RefundInput = { paymentId: refundable[0].payment.id, amountVnd, method, reason: reasonMatch[1].trim(), refundedAt: iso(now) }
+    return { kind: 'refund', input, preview: 'Hoàn ' + vnd(amountVnd) + ' cho hóa đơn ' + invoice.invoiceNumber + ' · lý do: ' + input.reason }
+  }
+
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
     const amountVnd = parseMoney(prompt)
     const categoryMatch = prompt.match(/(?:khoản chi|khoan chi|chi phí|chi phi)\s+(.+?)(?=\s+(?:số tiền|so tien|giá trị|gia tri|\d[\d.,]*\s*(?:đồng|dong|vnd|k|nghìn|ngàn|triệu)))/i)
@@ -171,6 +208,24 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await listPayments(actor)).find(row => row.id === saved.id)
     if (!verified || verified.amountVnd !== draft.input.amountVnd) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được thanh toán.')
     return 'Đã ghi nhận thanh toán ' + vnd(verified.amountVnd) + ' cho hóa đơn. Giao dịch đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'refund') {
+    const saved = await refundPayment(actor, draft.input)
+    const verified = (await listRefunds(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.amountVnd !== draft.input.amountVnd) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được khoản hoàn tiền.')
+    return 'Đã ghi nhận hoàn tiền ' + vnd(verified.amountVnd) + '. Giao dịch hoàn tiền đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'cash-open') {
+    const saved = await openCashSession(actor, draft.input)
+    const verified = (await listCashSessions(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.status !== 'open') throw new Error('Đã gửi mở ca nhưng chưa xác minh lại được ca thu ngân.')
+    return 'Đã mở ca thu ngân với tiền đầu ca ' + vnd(verified.openingFloatVnd) + '. Ca đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'cash-close') {
+    const saved = await closeCashSession(actor, draft.input)
+    const verified = (await listCashSessions(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.status !== 'closed') throw new Error('Đã gửi đóng ca nhưng chưa xác minh lại được ca thu ngân.')
+    return 'Đã đóng ca thu ngân. Tiền dự kiến: ' + vnd(verified.expectedCashVnd ?? 0) + ' · tiền kiểm đếm: ' + vnd(verified.countedCashVnd ?? 0) + ' · chênh lệch: ' + vnd(verified.differenceVnd ?? 0) + '.'
   }
   const saved = await createExpense(actor, draft.input)
   const verified = (await (await import('../db/repositories')).listExpenses(actor)).find(row => row.id === saved.id)
