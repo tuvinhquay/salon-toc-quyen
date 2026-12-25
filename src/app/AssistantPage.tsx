@@ -21,6 +21,7 @@ import { buildOwnerAssistantContext } from './assistant-context'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
 import { executeEnaSystemControl } from './assistant-system-control'
+import { executeEnaBusinessDraft, parseEnaBusinessDraft, type EnaBusinessDraft } from './assistant-ena-business'
 
 type Message = { id: string; role: 'assistant' | 'user'; content: string; source?: 'local' | 'gemini'; createdAt?: string }
 
@@ -85,6 +86,7 @@ export function AssistantPage() {
   const [pendingCustomerSave, setPendingCustomerSave] = useState<PendingCustomerSave | null>(null)
   const [pendingProductAction, setPendingProductAction] = useState<PendingProductAction | null>(null)
   const [pendingMaterialConsumption, setPendingMaterialConsumption] = useState<PendingMaterialConsumption | null>(null)
+  const [pendingBusinessDraft, setPendingBusinessDraft] = useState<EnaBusinessDraft | null>(null)
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('Em đang xử lý yêu cầu…')
   const [error, setError] = useState<string | null>(null)
@@ -201,6 +203,33 @@ export function AssistantPage() {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
         return
       }
+      if (pendingBusinessDraft) {
+        if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
+          setPendingBusinessDraft(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã hủy thao tác. Dữ liệu salon không thay đổi.', source: 'local' }])
+          return
+        }
+        if (/^(xac nhan|xac nhan thuc hien|dong y|luu)$/.test(normalizedPrompt.trim())) {
+          try {
+            const result = await executeEnaBusinessDraft(actor, pendingBusinessDraft)
+            setPendingBusinessDraft(null)
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: result, source: 'local' }])
+          } catch (cause) {
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em chưa thể hoàn tất thao tác: ' + (cause instanceof Error ? cause.message : 'Lỗi nghiệp vụ không xác định') + '. Dữ liệu chỉ được xem là hoàn tất khi em xác minh lại thành công.', source: 'local' }])
+          }
+          return
+        }
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ xác nhận thao tác: ' + pendingBusinessDraft.preview + '. Gõ “XÁC NHẬN” để thực hiện hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const businessDraft = await parseEnaBusinessDraft(prompt, actor, await getEnaServerTime() ?? new Date())
+      if (businessDraft) {
+        setPendingBusinessDraft(businessDraft)
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã chuẩn bị bản nháp nghiệp vụ:\n' + businessDraft.preview + '\n\nChưa có dữ liệu nào được ghi. Anh kiểm tra và gõ “XÁC NHẬN” để lưu, hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
       const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
       if (runtimeAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
