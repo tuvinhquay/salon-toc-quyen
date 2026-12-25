@@ -1,6 +1,6 @@
 import type { ActorContext } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput } from '../db/schema'
-import { addPayment, closeCashSession, createExpense, createInvoice, listCashSessions, listCustomers, listEmployees, listInvoices, listPayments, listRefunds, listServices, listShifts, openCashSession, refundPayment, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
+import { addPayment, closeCashSession, createExpense, createInvoice, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, openCashSession, refundPayment, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
@@ -57,6 +57,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const phone = prompt.match(/(?:sđt|số điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)?.[1]?.trim() ?? ''
     if (phone && phone.replace(/\D/g, '').length < 9) return null
     const email = prompt.match(/email\s*[:=]?\s*([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)?.[1] ?? ''
+    const existingEmployees = await listEmployees(actor)
+    if (existingEmployees.some(row => normalize(row.fullName) === normalize(nameMatch[1]) || (phone && (row.phone ?? '').replace(/\D/g, '') === phone.replace(/\D/g, '')))) return null
     const input: EmployeeInput = { fullName: nameMatch[1].trim(), phone, email, role, status: 'active', joinedAt: iso(now), notes: '' }
     return { kind: 'employee', input, preview: 'Thêm nhân viên ' + input.fullName + ' · vai trò ' + input.role + (phone ? ' · ' + phone : '') }
   }
@@ -171,6 +173,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const service = serviceMatches[0]
     const endAt = iso(new Date(Date.parse(startAt) + service.durationMinutes * 60_000))
     const customer = customerMatches[0]
+    const overlaps = (await listAppointments(actor)).some(row => row.status !== 'cancelled' && row.status !== 'no_show' && Date.parse(startAt) < Date.parse(row.endAt) && Date.parse(endAt) > Date.parse(row.startAt))
+    if (overlaps) return null
     const input: AppointmentInput = { customerId: customer.id, customerNameSnapshot: customer.fullName, customerPhoneSnapshot: customer.phone, startAt, endAt, serviceIds: [service.id], depositAmount: 0, notes: '' }
     return { kind: 'appointment', input, preview: 'Tạo lịch hẹn cho ' + customer.fullName + ' · ' + service.name + ' · ' + new Date(startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }
   }
