@@ -15,9 +15,12 @@ vi.mock('../src/db/repositories', () => ({
     { id: 'product-dye', name: 'Thuốc nhuộm', unit: 'tuýp', active: true, trackingMode: 'simple' },
     { id: 'product-lot', name: 'Thuốc uốn', unit: 'hộp', active: true, trackingMode: 'lot' },
   ]),
-  listSuppliers: vi.fn(async () => [{ id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null }]),
+  listSuppliers: vi.fn(async () => [
+    { id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null },
+    { id: 'supplier-xyz', name: 'Nhà phân phối XYZ', phone: null, archivedAt: null },
+  ]),
   listInventoryLots: vi.fn(async () => [{ id: 'lot-shampoo', status: 'active', expiresAt: null, quantityRemaining: 10 }]),
-  listPurchaseOrders: vi.fn(async () => [{ id: 'purchase-001', orderNumber: 'PO-RECV-01', status: 'partially_received', lines: [
+  listPurchaseOrders: vi.fn(async () => [{ id: 'purchase-001', supplierId: 'supplier-abc', orderNumber: 'PO-RECV-01', status: 'partially_received', lines: [
     { productId: 'product-shampoo', productNameSnapshot: 'Dầu gội', quantity: 10, receivedQuantity: 2, unitCostVnd: 50000 },
     { productId: 'product-dye', productNameSnapshot: 'Thuốc nhuộm', quantity: 5, receivedQuantity: 0, unitCostVnd: 100000 },
     { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
@@ -115,6 +118,14 @@ describe('ENA validated business drafts', () => {
     expect(draft?.kind).toBe('cash-open')
     if (draft?.kind !== 'cash-open') throw new Error('Expected cash-open draft')
     expect(draft.input.openingFloatVnd).toBe(1000000)
+  })
+
+  it('archives a supplier only when it has no open purchase orders', async () => {
+    const draft = await parseEnaBusinessDraft('Lưu trữ nhà cung cấp Nhà phân phối XYZ', actor, now)
+    expect(draft?.kind).toBe('supplier-archive')
+    if (draft?.kind !== 'supplier-archive') throw new Error('Expected supplier archive draft')
+    expect(draft.supplierId).toBe('supplier-xyz')
+    expect(await parseEnaBusinessDraft('Lưu trữ nhà cung cấp Nhà phân phối ABC', actor, now)).toBeNull()
   })
 
   it('updates an exact supplier record rather than creating a duplicate', async () => {
