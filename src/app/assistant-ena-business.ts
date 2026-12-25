@@ -220,10 +220,10 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach hoa hong/.test(q)) {
-    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+?)(?=\\s+(?:cho dịch vụ|cho dich vu|hoa hồng|hoa hong))/i)
-    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\\s+(.+?)(?=\\s+(?:hoa hồng|hoa hong))/i)
-    const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:là|la|mức|muc)?\\s*(\\d+(?:[.,]\\d+)?)\\s*%/i)
-    const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:cố định|co dinh)\\s*([\\d.,]+)\\s*(?:đồng|dong|vnd)?/i)
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+?)(?=\s+(?:cho dịch vụ|cho dich vu|hoa hồng|hoa hong))/i)
+    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\s+(.+?)(?=\s+(?:hoa hồng|hoa hong))/i)
+    const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:là|la|mức|muc)?\s*(\d+(?:[.,]\d+)?)\s*%/i)
+    const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:cố định|co dinh)\s*([\d.,]+)\s*(?:đồng|dong|vnd)?/i)
     if (!employeeMatch && !serviceMatch) return null
     const employees = employeeMatch ? await listEmployees(actor) : []
     const services = serviceMatch ? await listServices(actor) : []
