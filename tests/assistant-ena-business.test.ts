@@ -13,9 +13,14 @@ vi.mock('../src/db/repositories', () => ({
   listProducts: vi.fn(async () => [
     { id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple' },
     { id: 'product-dye', name: 'Thuốc nhuộm', unit: 'tuýp', active: true, trackingMode: 'simple' },
+    { id: 'product-lot', name: 'Thuốc uốn', unit: 'hộp', active: true, trackingMode: 'lot' },
   ]),
   listSuppliers: vi.fn(async () => [{ id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null }]),
-  listPurchaseOrders: vi.fn(async () => []),
+  listPurchaseOrders: vi.fn(async () => [{ id: 'purchase-001', orderNumber: 'PO-RECV-01', status: 'partially_received', lines: [
+    { productId: 'product-shampoo', productNameSnapshot: 'Dầu gội', quantity: 10, receivedQuantity: 2, unitCostVnd: 50000 },
+    { productId: 'product-dye', productNameSnapshot: 'Thuốc nhuộm', quantity: 5, receivedQuantity: 0, unitCostVnd: 100000 },
+    { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
+  ] }]),
   listTaxPolicies: vi.fn(async () => []),
   listCommissionPolicies: vi.fn(async () => []),
 }))
@@ -105,6 +110,18 @@ describe('ENA validated business drafts', () => {
   it('does not draft a purchase order without supplier, product, quantity, cost and order number', async () => {
     expect(await parseEnaBusinessDraft('Đặt đơn mua hàng sản phẩm dầu gội số lượng 10', actor, now)).toBeNull()
     expect(await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp ABC sản phẩm dầu gội số lượng 10 mã đơn PO-01', actor, now)).toBeNull()
+  })
+
+  it('creates a multi-product receiving draft and requires lot codes for lot-tracked products', async () => {
+    const draft = await parseEnaBusinessDraft('Nhận hàng theo đơn PO-RECV-01; sản phẩm Dầu gội số lượng 3; sản phẩm Thuốc nhuộm số lượng 2; sản phẩm Thuốc uốn số lượng 1 mã lô LOT-UV-01', actor, now)
+    expect(draft?.kind).toBe('receive-order')
+    if (draft?.kind !== 'receive-order') throw new Error('Expected receive-order draft')
+    expect(draft.input.lines).toHaveLength(3)
+    expect(draft.input.lines[2].lotCode).toBe('LOT-UV-01')
+  })
+
+  it('does not receive a lot-tracked product without a lot code', async () => {
+    expect(await parseEnaBusinessDraft('Nhận hàng theo đơn PO-RECV-01; sản phẩm Thuốc uốn số lượng 1', actor, now)).toBeNull()
   })
 
   it('does not draft receiving without a purchase order and exact quantity', async () => {
