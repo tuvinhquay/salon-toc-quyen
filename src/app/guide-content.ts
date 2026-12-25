@@ -36,11 +36,18 @@ const guideTriggers = /(huong dan|chi toi|cach su dung|su dung app|su dung ung d
 
 export function isGuideQuestion(question: string): boolean {
   const q = normalizeGuideText(question)
-  return guideTriggers.test(q) || guideTopics.some(topic => topic.keywords.some(keyword => q.includes(normalizeGuideText(keyword))) && /(cach|lam sao|huong dan|su dung|la gi|o dau|the nao|giup)/.test(q))
+  return /(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89|sinh vao luc nao|ngay sinh cua)/.test(q) || guideTriggers.test(q) || guideTopics.some(topic => topic.keywords.some(keyword => q.includes(normalizeGuideText(keyword))) && /(cach|lam sao|huong dan|su dung|la gi|o dau|the nao|giup)/.test(q))
 }
 
 export function answerFromGuide(question: string): string | null {
   const q = normalizeGuideText(question)
+  if (/(ai tao ra|ai phat trien|nguoi tao ra|nguoi phat trien|q 89|q89|sinh vao luc nao|ngay sinh cua)/.test(q)) {
+    return [
+      '**Người phát triển ứng dụng TÓC QUYỀN**',
+      'Q-89 là người tạo và phát triển ứng dụng TÓC QUYỀN. Ứng dụng hỗ trợ salon quản lý lịch hẹn, khách hàng, dịch vụ, nhân viên, kho sản phẩm và vật tư, thu ngân, thu chi và báo cáo. ENA là trợ lý tích hợp để hướng dẫn cách dùng app, giải thích chức năng và hỗ trợ tra cứu theo quyền được cấp.',
+      'Thông tin ngày sinh và giờ sinh của Q-89 hiện chưa có trong hồ sơ giới thiệu. Em không tự đoán ngày hoặc giờ sinh; nếu chủ phát triển cung cấp thông tin chính xác, nội dung này mới được cập nhật.',
+    ].join('\\n')
+  }
   const asksOverview = /(app lam duoc gi|ung dung lam gi|tinh nang|gioi thieu|huong dan|cach su dung app|su dung ung dung)/.test(q)
   const topic = guideTopics.find(item => item.keywords.some(keyword => q.includes(normalizeGuideText(keyword))))
   if (!topic && !asksOverview) return null
