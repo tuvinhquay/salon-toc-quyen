@@ -4,7 +4,7 @@ vi.mock('../src/db/repositories', () => ({
   listEmployees: vi.fn(async () => [{ id: 'employee-minh', fullName: 'Trần Minh', status: 'active' }]),
   listCustomers: vi.fn(async () => [{ id: 'customer-1', fullName: 'Nguyễn Văn A', phone: '0901234567', archivedAt: null }]),
   listServices: vi.fn(async () => [{ id: 'service-cut', name: 'Cắt tóc', active: true, priceVnd: 150000, durationMinutes: 30 }]),
-  listAppointments: vi.fn(async () => []),
+  listAppointments: vi.fn(async () => [{ id: 'appointment-1', customerId: 'customer-1', customerNameSnapshot: 'Nguyễn Văn A', startAt: '2026-12-26T03:00:00.000Z', endAt: '2026-12-26T03:30:00.000Z', status: 'scheduled' }]),
   listCashSessions: vi.fn(async () => []),
   listInvoices: vi.fn(async () => []),
   listPayments: vi.fn(async () => []),
@@ -31,6 +31,18 @@ const actor = { salonId: 'salon-test', actorId: 'owner-test', deviceId: 'device-
 const now = new Date('2026-12-25T03:00:00.000Z')
 
 describe('ENA validated business drafts', () => {
+  it('creates a cancellation draft only for one exact appointment and date/time', async () => {
+    const draft = await parseEnaBusinessDraft('Hủy lịch hẹn cho khách Nguyễn Văn A ngày 26/12 lúc 10:00', actor, now)
+    expect(draft?.kind).toBe('appointment-status')
+    if (draft?.kind !== 'appointment-status') throw new Error('Expected appointment-status draft')
+    expect(draft.appointmentId).toBe('appointment-1')
+    expect(draft.nextStatus).toBe('cancelled')
+  })
+
+  it('does not change an appointment when date or time is missing', async () => {
+    expect(await parseEnaBusinessDraft('Hủy lịch hẹn cho khách Nguyễn Văn A', actor, now)).toBeNull()
+  })
+
   it('creates a multi-line service and product invoice using catalog prices and available stock', async () => {
     const draft = await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; dịch vụ Cắt tóc số lượng 1; sản phẩm Dầu gội số lượng 2', actor, now)
     expect(draft?.kind).toBe('invoice')
