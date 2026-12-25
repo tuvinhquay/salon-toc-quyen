@@ -8,6 +8,7 @@ export type Appearance = {
   text: string
   muted: string
   border: string
+  chatBorder: string
   brightness: number
   contrast: number
   saturation: number
@@ -24,12 +25,13 @@ const defaults: Appearance = {
   panel: '#261b2b',
   text: '#f3e8df',
   muted: '#c9b9c4',
-  border: '#b99ac4',
-  brightness: 58,
+  border: '#d5b477',
+  chatBorder: '#171717',
+  brightness: 88,
   contrast: 108,
-  saturation: 65,
+  saturation: 105,
   sharpness: 5,
-  overlay: 78,
+  overlay: 42,
   font: 'Inter',
   fontSize: 14,
   fontWeight: 500,
@@ -58,7 +60,7 @@ const fonts = [
 function readSaved(): Appearance {
   try {
     const raw = localStorage.getItem('salon-appearance-v1')
-    return raw ? { ...defaults, ...JSON.parse(raw) } : defaults
+    return raw ? { ...defaults, ...JSON.parse(raw), overlay: Math.min(45, Number(JSON.parse(raw).overlay ?? defaults.overlay)), brightness: Math.max(82, Number(JSON.parse(raw).brightness ?? defaults.brightness)), saturation: Math.max(95, Number(JSON.parse(raw).saturation ?? defaults.saturation)) } : defaults
   } catch { return defaults }
 }
 function applyAppearance(a: Appearance) {
@@ -67,10 +69,10 @@ function applyAppearance(a: Appearance) {
   const style = document.createElement('style')
   style.id = 'salon-live-appearance'
   style.textContent = `
-    :root { --salon-gold:${a.accent}; --salon-gold-soft:${a.accent}; --salon-panel:rgba(${parseInt(a.panel.slice(1,3),16)},${parseInt(a.panel.slice(3,5),16)},${parseInt(a.panel.slice(5,7),16)},.94); --salon-text:${a.text}; --salon-muted:${a.muted}; --salon-border:color-mix(in srgb, ${a.border} 48%, transparent); }
+    :root { --salon-gold:${a.accent}; --salon-gold-soft:${a.accent}; --salon-panel:rgba(${parseInt(a.panel.slice(1,3),16)},${parseInt(a.panel.slice(3,5),16)},${parseInt(a.panel.slice(5,7),16)},.94); --salon-text:${a.text}; --salon-muted:${a.muted}; --salon-border:color-mix(in srgb, ${a.border} 72%, transparent); --salon-chat-border:${a.chatBorder}; }
     .salon-video-background,.global-background-video { filter:brightness(${a.brightness/100}) contrast(${a.contrast/100}) saturate(${a.saturation/100}) blur(${5-a.sharpness}px)!important; }
-    .salon-video-tint,.global-background-overlay { background:rgba(18,12,24,${a.overlay/100})!important; backdrop-filter:blur(1px)!important; }
-    .work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel { background:color-mix(in srgb, ${a.panel} 94%, transparent)!important; border-color:color-mix(in srgb, ${a.border} 48%, transparent)!important; }
+    .salon-video-tint,.global-background-overlay { background:rgba(18,12,24,${a.overlay/100})!important; backdrop-filter:none!important; }
+    .work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel { background:color-mix(in srgb, ${a.panel} 22%, transparent)!important; border-color:color-mix(in srgb, ${a.accent} 72%, transparent)!important; } .assistant-conversation-panel,.assistant-chat { border-color:${a.chatBorder}!important; }
     .primary-button,.salon-period-tabs button.active,.assistant-send-button { background:linear-gradient(135deg,${a.accent},${a.border})!important; border-color:${a.accent}!important; color:#17121b!important; }
     .salon-shortcuts>a,.quick-action-links a,.subtle-button,.icon-button { border-color:color-mix(in srgb, ${a.border} 58%, transparent)!important; }
     .salon-welcome h2,.work-intro h2,.work-form h3,.salon-section-heading h3,.salon-chart-title b,.record b { color:${a.text}!important; }
@@ -86,7 +88,7 @@ export function applyEnaAppearancePatch(patch: Partial<Appearance>): Appearance 
   const current = readSaved()
   const next: Appearance = { ...current, ...patch }
   const hex = /^#[0-9a-f]{6}$/i
-  for (const key of ['accent', 'panel', 'text', 'muted', 'border', 'noteColor'] as const) {
+  for (const key of ['accent', 'panel', 'text', 'muted', 'border', 'chatBorder', 'noteColor'] as const) {
     if (patch[key] !== undefined && !hex.test(String(patch[key]))) throw new Error('Màu giao diện không hợp lệ.')
   }
   const ranges: Record<string, [number, number]> = {
@@ -134,6 +136,7 @@ export function AppearanceSettings() {
        <label className="appearance-color"><span>Màu chữ chính</span><input type="color" value={value.text} onChange={e=>patch({text:e.target.value,preset:'custom'})}/><code>{value.text}</code></label>
        <label className="appearance-color"><span>Màu chữ ghi chú</span><input type="color" value={value.noteColor} onChange={e=>patch({noteColor:e.target.value,preset:'custom'})}/><code>{value.noteColor}</code></label>
        <label className="appearance-color"><span>Màu viền</span><input type="color" value={value.border} onChange={e=>patch({border:e.target.value,preset:'custom'})}/><code>{value.border}</code></label>
+       <label className="appearance-color"><span>Viền khung chat ENA</span><input type="color" value={value.chatBorder} onChange={e=>patch({chatBorder:e.target.value})}/><code>{value.chatBorder}</code></label>
       </div>
     </div>
     <div className="appearance-section"><h4><Video size={16}/> 2. Video nền xuyên thấu</h4>
