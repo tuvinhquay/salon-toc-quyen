@@ -12,11 +12,11 @@ export type EnaBusinessDraft =
   | { kind: 'cash-open'; input: CashSessionOpenInput; preview: string }
   | { kind: 'cash-close'; input: CashSessionCloseInput; preview: string }
   | { kind: 'expense'; input: ExpenseInput; preview: string }
-  | { kind: 'supplier'; input: SupplierInput; preview: string }
+  | { kind: 'supplier'; input: SupplierInput; preview: string; key?: string }
   | { kind: 'purchase-order'; input: PurchaseOrderInput; preview: string }
   | { kind: 'receive-order'; input: ReceivePurchaseOrderInput; preview: string }
-  | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string }
-  | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string }
+  | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string; key?: string }
+  | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string; key?: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
 const vnd = (value: number) => value.toLocaleString('vi-VN') + ' ₫'
@@ -149,6 +149,25 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'refund', input, preview: 'Hoàn ' + vnd(amountVnd) + ' cho hóa đơn ' + invoice.invoiceNumber + ' · lý do: ' + input.reason }
   }
 
+  if (/(cap nhat|sua) nha cung cap/.test(q)) {
+    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\\s+(.+?)(?=,?\\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\\s|[:=]|$)|$)/i)
+    if (!nameMatch) return null
+    const suppliers = await listSuppliers(actor)
+    const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
+    if (matches.length !== 1) return null
+    const old = matches[0]
+    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\\s*[:=]?\\s*([+()\\d .-]{8,})/i)
+    const emailMatch = prompt.match(/email\\s*[:=]?\\s*([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})/i)
+    const addressMatch = prompt.match(/địa chỉ\\s*[:=]?\\s*(.+?)(?=\\s+(?:ghi chú|ghi chu)|$)/i)
+    if (!phoneMatch && !emailMatch && !addressMatch) return null
+    const phone = phoneMatch?.[1].trim() ?? old.phone ?? ''
+    if (phoneMatch && phone.replace(/\\D/g, '').length < 9) return null
+    const email = emailMatch?.[1] ?? old.email ?? ''
+    const address = addressMatch?.[1].trim() ?? old.address
+    const input: SupplierInput = { name: old.name, phone, email, address, notes: old.notes }
+    return { kind: 'supplier', key: old.id, input, preview: 'Cập nhật nhà cung cấp ' + old.name + (phoneMatch ? ' · số điện thoại mới ' + phone : '') + (emailMatch ? ' · email mới ' + email : '') + (addressMatch ? ' · địa chỉ mới ' + address : '') }
+  }
+
   if (/(them|tao|luu) nha cung cap/.test(q)) {
     const nameMatch = prompt.match(/(?:thêm|tạo|lưu) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\s|[:=]|$)|$)/i)
     if (!nameMatch || nameMatch[1].trim().length < 2) return null
@@ -244,9 +263,10 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (!Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) return null
     const name = nameMatch[1].replace(/[,;:]+$/, '').trim()
     const existing = await listTaxPolicies(actor)
-    if (existing.some(row => row.active && normalize(row.name) === normalize(name) && !row.effectiveTo)) return null
+    const matches = existing.filter(row => row.active && normalize(row.name) === normalize(name) && !row.effectiveTo)
+    if (matches.length > 1) return null
     const input: TaxPolicyInput = { name, ratePercent, inclusive, effectiveFrom: iso(now), effectiveTo: null, active: true }
-    return { kind: 'tax-policy', input, preview: 'Thiết lập chính sách thuế ' + name + ' · ' + ratePercent + '% · ' + (inclusive ? 'giá đã bao gồm thuế' : 'giá chưa bao gồm thuế') + ' · hiệu lực từ hiện tại' }
+    return { kind: 'tax-policy', input, key: matches[0]?.id, preview: (matches.length ? 'Cập nhật' : 'Thiết lập') + ' chính sách thuế ' + name + ' · ' + ratePercent + '% · ' + (inclusive ? 'giá đã bao gồm thuế' : 'giá chưa bao gồm thuế') + ' · hiệu lực từ hiện tại' }
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach hoa hong/.test(q)) {
@@ -267,10 +287,10 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const service = serviceMatches[0]
     const input: CommissionPolicyInput = { employeeId: employee?.id ?? null, serviceId: service?.id ?? null, mode, value, effectiveFrom: iso(now), effectiveTo: null, active: true }
     const existing = await listCommissionPolicies(actor)
-    const duplicate = existing.some(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
-    if (duplicate) return null
+    const matches = existing.filter(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
+    if (matches.length > 1) return null
     const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ')
-    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + target + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
+    return { kind: 'commission-policy', input, key: matches[0]?.id, preview: (matches.length ? 'Cập nhật' : 'Thiết lập') + ' hoa hồng ' + target + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
   }
 
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
@@ -361,10 +381,10 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     return 'Đã đóng ca thu ngân. Tiền dự kiến: ' + vnd(verified.expectedCashVnd ?? 0) + ' · tiền kiểm đếm: ' + vnd(verified.countedCashVnd ?? 0) + ' · chênh lệch: ' + vnd(verified.differenceVnd ?? 0) + '.'
   }
   if (draft.kind === 'supplier') {
-    const saved = await saveSupplier(actor, draft.input)
+    const saved = await saveSupplier(actor, draft.input, draft.key)
     const verified = (await listSuppliers(actor)).find(row => row.id === saved.id)
     if (!verified || verified.name !== draft.input.name) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được nhà cung cấp.')
-    return 'Đã thêm nhà cung cấp ' + verified.name + '. Hồ sơ đã được đọc lại để xác minh.'
+    return (draft.key ? 'Đã cập nhật nhà cung cấp ' : 'Đã thêm nhà cung cấp ') + verified.name + '. Hồ sơ đã được đọc lại để xác minh.'
   }
   if (draft.kind === 'purchase-order') {
     const saved = await createPurchaseOrder(actor, draft.input)
@@ -384,13 +404,13 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     return 'Đã nhận hàng cho đơn ' + verified.orderNumber + '. Tồn kho và lô hàng đã được cập nhật, đơn hiện ở trạng thái ' + verified.status + '.'
   }
   if (draft.kind === 'tax-policy') {
-    const saved = await saveTaxPolicy(actor, draft.input)
+    const saved = await saveTaxPolicy(actor, draft.input, draft.key)
     const verified = (await listTaxPolicies(actor)).find(row => row.id === saved.id)
     if (!verified || verified.ratePercent !== draft.input.ratePercent || verified.inclusive !== draft.input.inclusive) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được chính sách thuế.')
     return 'Đã lưu chính sách thuế ' + verified.name + ' · ' + verified.ratePercent + '%. Chính sách đã được đọc lại để xác minh.'
   }
   if (draft.kind === 'commission-policy') {
-    const saved = await saveCommissionPolicy(actor, draft.input)
+    const saved = await saveCommissionPolicy(actor, draft.input, draft.key)
     const verified = (await listCommissionPolicies(actor)).find(row => row.id === saved.id)
     if (!verified || verified.value !== draft.input.value || verified.mode !== draft.input.mode) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được chính sách hoa hồng.')
     return 'Đã lưu chính sách hoa hồng ' + (verified.mode === 'percent' ? verified.value + '%' : vnd(verified.value)) + '. Chính sách đã được đọc lại để xác minh.'
