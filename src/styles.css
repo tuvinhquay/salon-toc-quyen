@@ -660,3 +660,9 @@ body{min-width:320px}
  .assistant-chat{max-height:62dvh!important;min-height:220px;padding:12px!important}
  .assistant-composer textarea{min-height:64px}
 }
+
+/* Let the document, not a nested chat viewport, own vertical scrolling */
+.assistant-chat{max-height:none!important;min-height:0!important;height:auto!important;overflow:visible!important;overscroll-behavior: auto!important;touch-action:pan-y!important}
+.assistant-conversation-panel{overflow:visible!important}
+.assistant-composer{position:relative!important;bottom:auto!important}
+@media(max-width:700px){.assistant-chat{max-height:none!important;min-height:0!important;overflow:visible!important}}
