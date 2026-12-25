@@ -345,6 +345,17 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'receive-order', input: { purchaseOrderId: order.id, lines }, preview: 'Nhận hàng đơn ' + order.orderNumber + '\n' + previewLines.join('\n') }
   }
 
+  if (/ngung chinh sach thue/.test(q)) {
+    const nameMatch = prompt.match(/ngừng chính sách thuế\\s+(.+)$/i)
+    if (!nameMatch) return null
+    const policies = await listTaxPolicies(actor)
+    const matches = policies.filter(row => row.active && normalize(row.name) === normalize(nameMatch[1]))
+    if (matches.length !== 1) return null
+    const policy = matches[0]
+    const input: TaxPolicyInput = { name: policy.name, ratePercent: policy.ratePercent, inclusive: policy.inclusive, effectiveFrom: policy.effectiveFrom, effectiveTo: policy.effectiveTo, active: false }
+    return { kind: 'tax-policy', key: policy.id, input, preview: 'Ngừng áp dụng chính sách thuế ' + policy.name + ' · các hóa đơn đã lập vẫn giữ nguyên số thuế snapshot' }
+  }
+
   if (/(thiet lap|tao|cap nhat) chinh sach thue/.test(q)) {
     const nameMatch = prompt.match(/(?:chính sách thuế|chinh sach thue)\s+(.+?)(?=\s+(?:thuế suất|thue suat|mức thuế|muc thue|bao gồm|bao gom|chưa gồm|chua gom))/i)
     const rateMatch = prompt.match(/(?:thuế suất|thue suat|mức thuế|muc thue)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%/i)
@@ -358,6 +369,25 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (matches.length > 1) return null
     const input: TaxPolicyInput = { name, ratePercent, inclusive, effectiveFrom: iso(now), effectiveTo: null, active: true }
     return { kind: 'tax-policy', input, key: matches[0]?.id, preview: (matches.length ? 'Cập nhật' : 'Thiết lập') + ' chính sách thuế ' + name + ' · ' + ratePercent + '% · ' + (inclusive ? 'giá đã bao gồm thuế' : 'giá chưa bao gồm thuế') + ' · hiệu lực từ hiện tại' }
+  }
+
+  if (/ngung chinh sach hoa hong/.test(q)) {
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+)$/i)
+    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\\s+(.+)$/i)
+    if (!employeeMatch && !serviceMatch) return null
+    const employees = employeeMatch ? await listEmployees(actor) : []
+    const services = serviceMatch ? await listServices(actor) : []
+    const employeeMatches = employeeMatch ? employees.filter(row => normalize(row.fullName) === normalize(employeeMatch[1])) : []
+    const serviceMatches = serviceMatch ? services.filter(row => normalize(row.name) === normalize(serviceMatch[1])) : []
+    if ((employeeMatch && employeeMatches.length !== 1) || (serviceMatch && serviceMatches.length !== 1)) return null
+    const employee = employeeMatches[0], service = serviceMatches[0]
+    const policies = await listCommissionPolicies(actor)
+    const matches = policies.filter(row => row.active && row.employeeId === (employee?.id ?? null) && row.serviceId === (service?.id ?? null))
+    if (matches.length !== 1) return null
+    const policy = matches[0]
+    const input: CommissionPolicyInput = { employeeId: policy.employeeId, serviceId: policy.serviceId, mode: policy.mode, value: policy.value, effectiveFrom: policy.effectiveFrom, effectiveTo: policy.effectiveTo, active: false }
+    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ')
+    return { kind: 'commission-policy', key: policy.id, input, preview: 'Ngừng áp dụng chính sách hoa hồng ' + target }
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach hoa hong/.test(q)) {
