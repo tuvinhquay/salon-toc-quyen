@@ -192,7 +192,11 @@ export function AssistantPage() {
     setBusyLabel('Em đang xử lý yêu cầu…')
     try {
       const normalizedPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-      const systemControlAnswer = executeEnaSystemControl(prompt)
+      const isExecutionFollowUp = /(lam ngay|thuc hien ngay|cu lam di|dung voi yeu cau|tien hanh di)/.test(normalizedPrompt)
+      const previousAppearanceRequest = isExecutionFollowUp
+        ? [...messages].reverse().find(message => message.role === 'user' && /(giao dien|mau sac|mau chu|do sang|tuong phan|video nen|font|co chu|vien|khung chat|o chat|ena)/.test(message.content.toLocaleLowerCase('vi').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd')))
+        : undefined
+      const systemControlAnswer = executeEnaSystemControl(prompt) ?? (previousAppearanceRequest ? executeEnaSystemControl(previousAppearanceRequest.content) : null)
       if (systemControlAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
         return
