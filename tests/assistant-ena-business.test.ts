@@ -162,6 +162,19 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.phone).toBe('0912345678')
   })
 
+  it('clears supplier phone, email and address only when each field is explicitly named', async () => {
+    const draft = await parseEnaBusinessDraft('Cập nhật nhà cung cấp Nhà phân phối ABC, xóa số điện thoại, xóa email, xóa địa chỉ', actor, now)
+    expect(draft?.kind).toBe('supplier')
+    if (draft?.kind !== 'supplier') throw new Error('Expected supplier update draft')
+    expect(draft.key).toBe('supplier-abc')
+    expect(draft.input.phone).toBe('')
+    expect(draft.input.email).toBe('')
+    expect(draft.input.address).toBe('')
+    expect(draft.preview).toContain('xóa số điện thoại')
+    expect(draft.preview).toContain('xóa email')
+    expect(draft.preview).toContain('xóa địa chỉ')
+  })
+
   it('creates a supplier draft from an exact name and optional contact details', async () => {
     const draft = await parseEnaBusinessDraft('Thêm nhà cung cấp Công ty ABC, số điện thoại 0901234567, địa chỉ 123 Đường A', actor, now)
     expect(draft?.kind).toBe('supplier')
