@@ -626,3 +626,43 @@ body{min-width:320px}
  .account-settings-link{max-width:94px;font-size:8px}
  .appearance-color{grid-template-columns:minmax(0,1fr) 40px}
 }
+
+
+/* 2026-12: legible video background, restrained glass panels, gold field outlines */
+.global-background-video{filter:brightness(.88) contrast(1.12) saturate(1.08)!important}
+.global-background-overlay{background:rgba(8,13,16,.38)!important;backdrop-filter:none!important}
+.work-form,.record,.card,.salon-finance-panel,.salon-chart-card,.salon-bottom-summary article,
+.assistant-conversation-panel,.assistant-chat,.assistant-extra-panel{
+ background:rgba(9,24,22,.20)!important;
+ border:1px solid rgba(213,180,119,.72)!important;
+ box-shadow:none!important;
+}
+.field input,.field select,.field textarea,.assistant-composer textarea{
+ border:1px solid rgba(213,180,119,.82)!important;
+ box-shadow:none!important;
+}
+.assistant-conversation-panel{display:flex;flex-direction:column;min-height:0;max-height:none}
+.assistant-chat{
+ max-height:min(64dvh,680px)!important;
+ min-height:240px;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-y:auto!important;
+ touch-action:pan-y!important;
+ scrollbar-width:thin;
+ scrollbar-color:rgba(213,180,119,.8) rgba(0,0,0,.12);
+}
+.assistant-composer{position:sticky;bottom:0;z-index:2;background:rgba(5,25,21,.94);padding:10px;border-top:1px solid rgba(213,180,119,.55)}
+.assistant-message-content,.assistant-message-body,.assistant-message small{color:#fff8e9!important;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.assistant-message-content p{line-height:1.65}
+@media(max-width:700px){
+ .assistant-chat{max-height:62dvh!important;min-height:220px;padding:12px!important}
+ .assistant-composer textarea{min-height:64px}
+}
+
+/* Let the document, not a nested chat viewport, own vertical scrolling */
+.assistant-chat{max-height:none!important;min-height:0!important;height:auto!important;overflow:visible!important;overscroll-behavior: auto!important;touch-action:pan-y!important}
+.assistant-conversation-panel{overflow:visible!important}
+.assistant-composer{position:relative!important;bottom:auto!important}
+@media(max-width:700px){.assistant-chat{max-height:none!important;min-height:0!important;overflow:visible!important}}

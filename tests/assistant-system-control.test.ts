@@ -41,6 +41,18 @@ describe('ENA system appearance control', () => {
     expect(JSON.parse(values.get('salon-appearance-v1') || '{}').preset).toBe('jewel')
   })
 
+  it('changes the ENA chat border to glossy black from natural Vietnamese wording', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('Màu đen óng viền ô chat của chúng ta')
+    expect(answer).toContain('viền khung chat ENA đen óng')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').chatBorder).toBe('#171717')
+  })
+
   it('does not claim source-code changes were completed', () => {
     const answer = executeEnaSystemControl('Đổi tên tính năng quản lý kho và thêm icon 3D')
     expect(answer).toContain('chưa tự sửa')
