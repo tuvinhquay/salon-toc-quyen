@@ -230,7 +230,7 @@ export function AssistantPage() {
         return
       }
 
-      const requestsBusinessWrite = /(them|tao|dat|xep|ghi nhan|nhan hang|nhap|mo|dong|hoan|huy|xac nhan|hoan thanh|bat dau|khong den|check in|thiet lap|cap nhat|sua|xoa|ngung|luu tru|lap)/.test(normalizedPrompt)
+      const requestsBusinessWrite = /(them|tao|dat|xep|ghi nhan|nhan hang|nhap|mo|dong|hoan|huy|xac nhan|hoan thanh|bat dau|khong den|check in|da den|dang lam|ket thuc|vang mat|thiet lap|cap nhat|sua|xoa|ngung|luu tru|lap)/.test(normalizedPrompt)
         && /(lich hen|nhan vien|ca lam|hoa don|thanh toan|hoan tien|khoan chi|chi phi|thu ngan|chinh sach thue|thue|hoa hong|nha cung cap|don mua hang|nhap hang)/.test(normalizedPrompt)
       if (requestsBusinessWrite) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em nhận ra đây là yêu cầu thay đổi dữ liệu nghiệp vụ, nhưng hiện chưa đủ thông tin để tạo bản nháp an toàn hoặc thao tác này chưa được hỗ trợ. Anh vui lòng nêu rõ đối tượng, giá trị và thời điểm/phương thức liên quan. Em chưa ghi bất kỳ dữ liệu nào và sẽ không báo đã hoàn tất khi chưa thực hiện, xác minh.', source: 'local' }])
