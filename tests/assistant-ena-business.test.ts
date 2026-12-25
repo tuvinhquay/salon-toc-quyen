@@ -10,7 +10,10 @@ vi.mock('../src/db/repositories', () => ({
   listPayments: vi.fn(async () => []),
   listRefunds: vi.fn(async () => []),
   listShifts: vi.fn(async () => []),
-  listProducts: vi.fn(async () => [{ id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple' }]),
+  listProducts: vi.fn(async () => [
+    { id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple' },
+    { id: 'product-dye', name: 'Thuốc nhuộm', unit: 'tuýp', active: true, trackingMode: 'simple' },
+  ]),
   listSuppliers: vi.fn(async () => [{ id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null }]),
   listPurchaseOrders: vi.fn(async () => []),
   listTaxPolicies: vi.fn(async () => []),
@@ -84,6 +87,19 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.orderNumber).toBe('PO-2026-01')
     expect(draft.input.lines[0].quantity).toBe(10)
     expect(draft.input.lines[0].unitCostVnd).toBe(50000)
+  })
+
+  it('creates a multi-product purchase-order draft and calculates its total', async () => {
+    const draft = await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp Nhà phân phối ABC mã đơn PO-2026-02; sản phẩm Dầu gội số lượng 10 giá nhập 50.000 đồng; sản phẩm Thuốc nhuộm số lượng 5 giá nhập 100.000 đồng', actor, now)
+    expect(draft?.kind).toBe('purchase-order')
+    if (draft?.kind !== 'purchase-order') throw new Error('Expected purchase-order draft')
+    expect(draft.input.lines).toHaveLength(2)
+    expect(draft.input.lines.map(line => line.productId)).toEqual(['product-shampoo', 'product-dye'])
+    expect(draft.preview).toContain('1.000.000')
+  })
+
+  it('rejects duplicate products in a purchase-order draft instead of silently merging them', async () => {
+    expect(await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp Nhà phân phối ABC mã đơn PO-2026-03; sản phẩm Dầu gội số lượng 10 giá nhập 50.000 đồng; sản phẩm Dầu gội số lượng 2 giá nhập 50.000 đồng', actor, now)).toBeNull()
   })
 
   it('does not draft a purchase order without supplier, product, quantity, cost and order number', async () => {
