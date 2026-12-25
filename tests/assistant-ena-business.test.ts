@@ -26,7 +26,10 @@ vi.mock('../src/db/repositories', () => ({
     { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
   ] }]),
   listTaxPolicies: vi.fn(async () => [{ id: 'tax-vat', name: 'VAT', ratePercent: 8, inclusive: false, active: true, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null }]),
-  listCommissionPolicies: vi.fn(async () => [{ id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, mode: 'percent', value: 10, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null, active: true }]),
+  listCommissionPolicies: vi.fn(async () => [
+    { id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, mode: 'percent', value: 10, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null, active: true },
+    { id: 'commission-global', employeeId: null, serviceId: null, mode: 'percent', value: 5, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null, active: true },
+  ]),
 }))
 import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
 
@@ -220,6 +223,24 @@ describe('ENA validated business drafts', () => {
     expect(draft?.kind).toBe('tax-policy')
     if (draft?.kind !== 'tax-policy') throw new Error('Expected tax-policy retirement draft')
     expect(draft.key).toBe('tax-vat')
+    expect(draft.input.active).toBe(false)
+  })
+
+  it('updates a salon-wide commission policy explicitly', async () => {
+    const draft = await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng toàn salon hoa hồng 8%', actor, now)
+    expect(draft?.kind).toBe('commission-policy')
+    if (draft?.kind !== 'commission-policy') throw new Error('Expected salon-wide commission draft')
+    expect(draft.key).toBe('commission-global')
+    expect(draft.input.employeeId).toBeNull()
+    expect(draft.input.serviceId).toBeNull()
+    expect(draft.input.value).toBe(8)
+  })
+
+  it('retires the exact salon-wide commission policy', async () => {
+    const draft = await parseEnaBusinessDraft('Ngừng chính sách hoa hồng toàn salon', actor, now)
+    expect(draft?.kind).toBe('commission-policy')
+    if (draft?.kind !== 'commission-policy') throw new Error('Expected salon-wide commission retirement draft')
+    expect(draft.key).toBe('commission-global')
     expect(draft.input.active).toBe(false)
   })
 
