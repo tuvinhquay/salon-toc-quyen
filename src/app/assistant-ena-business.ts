@@ -150,18 +150,18 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(cap nhat|sua) nha cung cap/.test(q)) {
-    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\\s+(.+?)(?=,?\\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\\s|[:=]|$)|$)/i)
+    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\s|[:=]|$)|$)/i)
     if (!nameMatch) return null
     const suppliers = await listSuppliers(actor)
     const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
     if (matches.length !== 1) return null
     const old = matches[0]
-    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\\s*[:=]?\\s*([+()\\d .-]{8,})/i)
-    const emailMatch = prompt.match(/email\\s*[:=]?\\s*([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})/i)
-    const addressMatch = prompt.match(/địa chỉ\\s*[:=]?\\s*(.+?)(?=\\s+(?:ghi chú|ghi chu)|$)/i)
+    const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)
+    const emailMatch = prompt.match(/email\s*[:=]?\s*([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)
+    const addressMatch = prompt.match(/địa chỉ\s*[:=]?\s*(.+?)(?=\s+(?:ghi chú|ghi chu)|$)/i)
     if (!phoneMatch && !emailMatch && !addressMatch) return null
     const phone = phoneMatch?.[1].trim() ?? old.phone ?? ''
-    if (phoneMatch && phone.replace(/\\D/g, '').length < 9) return null
+    if (phoneMatch && phone.replace(/\D/g, '').length < 9) return null
     const email = emailMatch?.[1] ?? old.email ?? ''
     const address = addressMatch?.[1].trim() ?? old.address
     const input: SupplierInput = { name: old.name, phone, email, address, notes: old.notes }
