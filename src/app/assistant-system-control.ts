@@ -11,7 +11,7 @@ function changeNumber(current: number, prompt: string, increase: boolean, min: n
 /** Allow-listed in-app controller. It never opens salon tables or writes business records. */
 export function executeEnaSystemControl(prompt: string): string | null {
   const q = normalize(prompt)
-  const appearanceIntent = /(giao dien|mau sac|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|doi ten|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
+  const appearanceIntent = /(giao dien|mau sac|bang mau|video nen|video phia sau|nen phia sau|do net|sac net|ro net|bi mo|do sang|tuong phan|bao hoa|trong suot|font|co chu|kich thuoc chu|chu ghi chu|mau chu|vien|duong vien|o chat|khung chat|chat|ten tinh nang|icon 3d|bieu tuong 3d|them icon)/.test(q)
   if (!appearanceIntent) return null
 
   const current = (() => {
@@ -51,6 +51,12 @@ export function executeEnaSystemControl(prompt: string): string | null {
   }
   if (/(chu dam hon|dam chu|do dam)/.test(q)) patch.fontWeight = 600
   if (/(chu mong hon)/.test(q)) patch.fontWeight = 400
+  if (/(vien|duong vien|khung|o chat)/.test(q) && /(chat|ena|cua chung ta)/.test(q)) {
+    if (/(den ong|den bong|den nhu guong|den)/.test(q)) patch.chatBorder = '#171717'
+    else if (/(vang kim|vang)/.test(q)) patch.chatBorder = '#d5b477'
+    else if (/(trang bac|bac)/.test(q)) patch.chatBorder = '#cbd2d8'
+    else if (/(do ruby|do)/.test(q)) patch.chatBorder = '#9b263d'
+  }
   if (/(chu mau vang|mau chu vang)/.test(q)) patch.noteColor = '#f2cf78'
   if (/(chu mau trang|mau chu trang)/.test(q)) patch.noteColor = '#f5f1ec'
   if (/(chu mau hong|mau chu hong)/.test(q)) patch.noteColor = '#ffacd0'
@@ -72,6 +78,7 @@ export function executeEnaSystemControl(prompt: string): string | null {
     if (patch.fontSize !== undefined) changes.push('cỡ chữ ' + saved.fontSize + ' px')
     if (patch.fontWeight !== undefined) changes.push('độ đậm chữ ' + saved.fontWeight)
     if (patch.noteColor !== undefined) changes.push('màu chữ ghi chú')
+    if (patch.chatBorder !== undefined) changes.push('viền khung chat ENA ' + (patch.chatBorder === '#171717' ? 'đen óng' : 'theo màu đã chọn'))
     return 'Dạ anh, em đã áp dụng và lưu ' + changes.join(', ') + ' trên thiết bị này. Anh có thể mở Cài đặt → Tùy chỉnh giao diện để kiểm tra. Thay đổi này chỉ tác động phần hiển thị, không đọc, sửa hoặc xóa dữ liệu salon.'
   } catch (error) {
     return 'Em chưa thể áp dụng cài đặt: ' + (error instanceof Error ? error.message : 'lỗi không xác định') + '. Dữ liệu salon không bị ảnh hưởng.'
