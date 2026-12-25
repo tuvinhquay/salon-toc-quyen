@@ -39,6 +39,29 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.openingFloatVnd).toBe(1000000)
   })
 
+  it('does not draft a supplier without a name', async () => {
+    expect(await parseEnaBusinessDraft('Thêm nhà cung cấp', actor, now)).toBeNull()
+  })
+
+  it('does not draft a purchase order without supplier, product, quantity, cost and order number', async () => {
+    expect(await parseEnaBusinessDraft('Đặt đơn mua hàng sản phẩm dầu gội số lượng 10', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Đặt đơn mua hàng từ nhà cung cấp ABC sản phẩm dầu gội số lượng 10 mã đơn PO-01', actor, now)).toBeNull()
+  })
+
+  it('does not draft receiving without a purchase order and exact quantity', async () => {
+    expect(await parseEnaBusinessDraft('Nhập hàng theo đơn PO-01 sản phẩm dầu gội', actor, now)).toBeNull()
+  })
+
+  it('does not invent tax inclusion treatment or a tax rate', async () => {
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT thuế suất 8%', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT đã gồm thuế', actor, now)).toBeNull()
+  })
+
+  it('does not create commission without an exact employee/service and explicit rate', async () => {
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng 10%', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng cho nhân viên An', actor, now)).toBeNull()
+  })
+
   it('does not interpret ordinary discussion as a write action', async () => {
     expect(await parseEnaBusinessDraft('Hôm nay doanh thu và chi phí thế nào?', actor, now)).toBeNull()
   })
