@@ -85,23 +85,58 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(lap|tao) hoa don/.test(q)) {
-    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\s+(.+?)\s+(?:dịch vụ|dich vu)\s+(.+)$/i)
-    if (!customerMatch) return null
+    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\\s+(.+?)(?=\\s*(?:;|(?:dịch vụ|dich vu|sản phẩm|san pham)\\s+))/i)
+    if (!customerMatch || customerMatch.index === undefined) return null
     const customers = await listCustomers(actor)
-    const customerKey = normalize(customerMatch[1])
-    const customerMatches = customers.filter(row => !row.archivedAt && normalize(row.fullName) === customerKey)
+    const customerMatches = customers.filter(row => !row.archivedAt && normalize(row.fullName) === normalize(customerMatch[1]))
+    if (customerMatches.length !== 1) return null
+    const tail = prompt.slice(customerMatch.index + customerMatch[0].length).replace(/^[\\s;,:-]+/, '')
+    const segments = tail.split(';').map(value => value.trim()).filter(Boolean)
+    if (!segments.length || segments.length > 200) return null
+    const linePattern = /^(dịch vụ|dich vu|sản phẩm|san pham)\\s+(.+?)(?:\\s+(?:số lượng|so luong)\\s*[:=]?\\s*(\\d+(?:[.,]\\d+)?))?$/i
+    const parsedLines = segments.map(segment => segment.match(linePattern))
+    if (parsedLines.some(line => !line)) return null
     const services = await listServices(actor)
-    const serviceKey = normalize(customerMatch[2])
-    const serviceMatches = services.filter(row => row.active && normalize(row.name) === serviceKey)
-    if (customerMatches.length !== 1 || serviceMatches.length !== 1) return null
-    const customer = customerMatches[0], service = serviceMatches[0]
-    const invoiceNumber = 'ENA-' + now.getTime().toString(36).toUpperCase()
-    const input: InvoiceInput = {
-      invoiceNumber, customerId: customer.id, customerNameSnapshot: customer.fullName,
-      customerPhoneSnapshot: customer.phone, issuedAt: iso(now), notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận',
-      lines: [{ lineType: 'service', referenceId: service.id, description: service.name, quantity: 1, unitPriceVnd: service.priceVnd, discountVnd: 0, employeeId: null, consumptions: [] }],
+    const products = await listProducts(actor)
+    const lines: InvoiceInput['lines'] = []
+    const references = new Set<string>()
+    for (const match of parsedLines) {
+      if (!match) return null
+      const isService = /^(dịch vụ|dich vu)$/i.test(match[1])
+      const quantity = match[3] ? Number(match[3].replace(',', '.')) : isService ? 1 : NaN
+      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000) return null
+      if (isService) {
+        const matches = services.filter(row => row.active && normalize(row.name) === normalize(match[2]))
+        if (matches.length !== 1 || references.has('service:' + matches[0].id)) return null
+        references.add('service:' + matches[0].id)
+        lines.push({ lineType: 'service', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].priceVnd, discountVnd: 0, employeeId: null, consumptions: [] })
+      } else {
+        const matches = products.filter(row => row.active && normalize(row.name) === normalize(match[2]))
+        if (matches.length !== 1 || matches[0].salePriceVnd === undefined || references.has('product:' + matches[0].id)) return null
+        const lots = await (await import('../db/repositories')).listInventoryLots(actor, matches[0].id)
+        const available = lots.filter(lot => lot.status === 'active' && (!lot.expiresAt || Date.parse(lot.expiresAt) > now.getTime())).reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+        if (available < quantity) return null
+        references.add('product:' + matches[0].id)
+        lines.push({ lineType: 'product', referenceId: matches[0].id, description: matches[0].name, quantity, unitPriceVnd: matches[0].salePriceVnd, discountVnd: 0, employeeId: null, consumptions: [] })
+      }
     }
-    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + ' · ' + service.name + ' · ' + vnd(service.priceVnd) + ' (chưa ghi nhận thanh toán)' }
+    const issuedAt = iso(now)
+    const policies = await listTaxPolicies(actor)
+    const policy = policies.filter(row => row.active && Date.parse(row.effectiveFrom) <= now.getTime() && (!row.effectiveTo || Date.parse(row.effectiveTo) > now.getTime())).sort((a, b) => Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom))[0]
+    const rate = policy?.ratePercent ?? 0
+    const inclusive = policy?.inclusive ?? false
+    const subtotal = lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitPriceVnd), 0)
+    const tax = lines.reduce((sum, line) => {
+      const base = Math.round(line.quantity * line.unitPriceVnd)
+      return sum + Math.round(inclusive ? base * rate / (100 + rate) : base * rate / 100)
+    }, 0)
+    const total = subtotal + (inclusive ? 0 : tax)
+    if (!Number.isSafeInteger(total)) return null
+    const customer = customerMatches[0]
+    const invoiceNumber = 'ENA-' + now.getTime().toString(36).toUpperCase()
+    const input: InvoiceInput = { invoiceNumber, customerId: customer.id, customerNameSnapshot: customer.fullName, customerPhoneSnapshot: customer.phone, issuedAt, notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận', lines }
+    const previewLines = lines.map(line => line.description + ' · ' + line.quantity + ' × ' + vnd(line.unitPriceVnd))
+    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + '\\n' + previewLines.join('\\n') + '\\nTạm tính: ' + vnd(subtotal) + ' · thuế: ' + vnd(tax) + ' · tổng: ' + vnd(total) }
   }
 
   if (/(ghi nhan|nhan|thu) thanh toan/.test(q) && /hoa don/.test(q)) {
