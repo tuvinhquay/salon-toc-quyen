@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/db/repositories', () => ({
   listEmployees: vi.fn(async () => [{ id: 'employee-minh', fullName: 'Trần Minh', status: 'active' }]),
-  listCustomers: vi.fn(async () => []),
-  listServices: vi.fn(async () => []),
+  listCustomers: vi.fn(async () => [{ id: 'customer-1', fullName: 'Nguyễn Văn A', phone: '0901234567', archivedAt: null }]),
+  listServices: vi.fn(async () => [{ id: 'service-cut', name: 'Cắt tóc', active: true, priceVnd: 150000, durationMinutes: 30 }]),
   listAppointments: vi.fn(async () => []),
   listCashSessions: vi.fn(async () => []),
   listInvoices: vi.fn(async () => []),
@@ -11,17 +11,18 @@ vi.mock('../src/db/repositories', () => ({
   listRefunds: vi.fn(async () => []),
   listShifts: vi.fn(async () => []),
   listProducts: vi.fn(async () => [
-    { id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple' },
+    { id: 'product-shampoo', name: 'Dầu gội', unit: 'chai', active: true, trackingMode: 'simple', salePriceVnd: 120000 },
     { id: 'product-dye', name: 'Thuốc nhuộm', unit: 'tuýp', active: true, trackingMode: 'simple' },
     { id: 'product-lot', name: 'Thuốc uốn', unit: 'hộp', active: true, trackingMode: 'lot' },
   ]),
   listSuppliers: vi.fn(async () => [{ id: 'supplier-abc', name: 'Nhà phân phối ABC', phone: null, archivedAt: null }]),
+  listInventoryLots: vi.fn(async () => [{ id: 'lot-shampoo', status: 'active', expiresAt: null, quantityRemaining: 10 }]),
   listPurchaseOrders: vi.fn(async () => [{ id: 'purchase-001', orderNumber: 'PO-RECV-01', status: 'partially_received', lines: [
     { productId: 'product-shampoo', productNameSnapshot: 'Dầu gội', quantity: 10, receivedQuantity: 2, unitCostVnd: 50000 },
     { productId: 'product-dye', productNameSnapshot: 'Thuốc nhuộm', quantity: 5, receivedQuantity: 0, unitCostVnd: 100000 },
     { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
   ] }]),
-  listTaxPolicies: vi.fn(async () => [{ id: 'tax-vat', name: 'VAT', active: true, effectiveTo: null }]),
+  listTaxPolicies: vi.fn(async () => [{ id: 'tax-vat', name: 'VAT', ratePercent: 8, inclusive: false, active: true, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null }]),
   listCommissionPolicies: vi.fn(async () => [{ id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, active: true, effectiveTo: null }]),
 }))
 import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
@@ -30,6 +31,20 @@ const actor = { salonId: 'salon-test', actorId: 'owner-test', deviceId: 'device-
 const now = new Date('2026-12-25T03:00:00.000Z')
 
 describe('ENA validated business drafts', () => {
+  it('creates a multi-line service and product invoice using catalog prices and available stock', async () => {
+    const draft = await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; dịch vụ Cắt tóc số lượng 1; sản phẩm Dầu gội số lượng 2', actor, now)
+    expect(draft?.kind).toBe('invoice')
+    if (draft?.kind !== 'invoice') throw new Error('Expected invoice draft')
+    expect(draft.input.lines).toHaveLength(2)
+    expect(draft.input.lines.map(line => line.lineType)).toEqual(['service', 'product'])
+    expect(draft.input.lines[1].unitPriceVnd).toBe(120000)
+    expect(draft.preview).toContain('421.200')
+  })
+
+  it('does not draft a product invoice when available stock is insufficient', async () => {
+    expect(await parseEnaBusinessDraft('Lập hóa đơn cho khách Nguyễn Văn A; sản phẩm Dầu gội số lượng 20', actor, now)).toBeNull()
+  })
+
   it('creates an employee draft only when name and role are explicit', async () => {
     const draft = await parseEnaBusinessDraft('Thêm nhân viên Nguyễn Văn An vai trò thợ chính, số điện thoại 0901234567', actor, now)
     expect(draft?.kind).toBe('employee')
