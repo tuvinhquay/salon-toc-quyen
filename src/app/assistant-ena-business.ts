@@ -262,7 +262,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(cap nhat|sua) nha cung cap/.test(q)) {
-    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú)(?:\s|[:=]|$)|$)/i)
+    const nameMatch = prompt.match(/(?:cập nhật|sửa) nhà cung cấp\s+(.+?)(?=,?\s*(?:sđt|số điện thoại|email|địa chỉ|ghi chú|xóa số điện thoại|xoa so dien thoai|xóa email|xoa email|xóa địa chỉ|xoa dia chi)(?:\s|[:=]|$)|$)/i)
     if (!nameMatch) return null
     const suppliers = await listSuppliers(actor)
     const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
@@ -271,13 +271,16 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const phoneMatch = prompt.match(/(?:sđt|số điện thoại)\s*[:=]?\s*([+()\d .-]{8,})/i)
     const emailMatch = prompt.match(/email\s*[:=]?\s*([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)
     const addressMatch = prompt.match(/địa chỉ\s*[:=]?\s*(.+?)(?=\s+(?:ghi chú|ghi chu)|$)/i)
-    if (!phoneMatch && !emailMatch && !addressMatch) return null
-    const phone = phoneMatch?.[1].trim() ?? old.phone ?? ''
+    const clearPhone = /(?:xóa|xoa|bỏ|bo)\s+(?:sđt|số điện thoại)/i.test(prompt)
+    const clearEmail = /(?:xóa|xoa|bỏ|bo)\s+email/i.test(prompt)
+    const clearAddress = /(?:xóa|xoa|bỏ|bo)\s+địa chỉ/i.test(prompt)
+    if (!phoneMatch && !emailMatch && !addressMatch && !clearPhone && !clearEmail && !clearAddress) return null
+    const phone = phoneMatch?.[1].trim() ?? (clearPhone ? '' : old.phone ?? '')
     if (phoneMatch && phone.replace(/\D/g, '').length < 9) return null
-    const email = emailMatch?.[1] ?? old.email ?? ''
-    const address = addressMatch?.[1].trim() ?? old.address
+    const email = emailMatch?.[1] ?? (clearEmail ? '' : old.email ?? '')
+    const address = addressMatch?.[1].trim() ?? (clearAddress ? '' : old.address)
     const input: SupplierInput = { name: old.name, phone, email, address, notes: old.notes }
-    return { kind: 'supplier', key: old.id, input, preview: 'Cập nhật nhà cung cấp ' + old.name + (phoneMatch ? ' · số điện thoại mới ' + phone : '') + (emailMatch ? ' · email mới ' + email : '') + (addressMatch ? ' · địa chỉ mới ' + address : '') }
+    return { kind: 'supplier', key: old.id, input, preview: 'Cập nhật nhà cung cấp ' + old.name + (phoneMatch ? ' · số điện thoại mới ' + phone : clearPhone ? ' · xóa số điện thoại' : '') + (emailMatch ? ' · email mới ' + email : clearEmail ? ' · xóa email' : '') + (addressMatch ? ' · địa chỉ mới ' + address : clearAddress ? ' · xóa địa chỉ' : '') }
   }
 
   if (/(them|tao|luu) nha cung cap/.test(q)) {
