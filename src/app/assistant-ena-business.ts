@@ -60,7 +60,7 @@ function parseMoney(prompt: string): number | null {
 export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext, now = new Date()): Promise<EnaBusinessDraft | null> {
   const q = normalize(prompt)
   if (/(them|tao|tuyen|cap nhat|sua|ngung) nhan vien/.test(q)) {
-    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\s+(?:mới\s+)?nhân viên\s+(.+?)(?=,?\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\s|[:=]|$)|$)/i)
+    const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\s+(?:mới\s+)?nhân viên\s+(.+?)(?=,?\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\s|[:,=]|$)|$)/i)
     if (!nameMatch || nameMatch[1].trim().length < 2) return null
     const existingEmployees = await listEmployees(actor)
     const existingMatches = existingEmployees.filter(row => normalize(row.fullName) === normalize(nameMatch[1]))
