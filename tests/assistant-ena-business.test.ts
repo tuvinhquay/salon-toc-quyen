@@ -1,4 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../src/db/repositories', () => ({
+  listEmployees: vi.fn(async () => []),
+  listCustomers: vi.fn(async () => []),
+  listServices: vi.fn(async () => []),
+  listAppointments: vi.fn(async () => []),
+  listCashSessions: vi.fn(async () => []),
+  listInvoices: vi.fn(async () => []),
+  listPayments: vi.fn(async () => []),
+  listRefunds: vi.fn(async () => []),
+  listShifts: vi.fn(async () => []),
+  listProducts: vi.fn(async () => []),
+  listSuppliers: vi.fn(async () => []),
+  listPurchaseOrders: vi.fn(async () => []),
+  listTaxPolicies: vi.fn(async () => []),
+  listCommissionPolicies: vi.fn(async () => []),
+}))
 import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
 
 const actor = { salonId: 'salon-test', actorId: 'owner-test', deviceId: 'device-test' }
