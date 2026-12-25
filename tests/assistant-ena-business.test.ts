@@ -26,7 +26,7 @@ vi.mock('../src/db/repositories', () => ({
     { productId: 'product-lot', productNameSnapshot: 'Thuốc uốn', quantity: 2, receivedQuantity: 0, unitCostVnd: 200000 },
   ] }]),
   listTaxPolicies: vi.fn(async () => [{ id: 'tax-vat', name: 'VAT', ratePercent: 8, inclusive: false, active: true, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null }]),
-  listCommissionPolicies: vi.fn(async () => [{ id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, active: true, effectiveTo: null }]),
+  listCommissionPolicies: vi.fn(async () => [{ id: 'commission-minh', employeeId: 'employee-minh', serviceId: null, mode: 'percent', value: 10, effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveTo: null, active: true }]),
 }))
 import { parseEnaBusinessDraft } from '../src/app/assistant-ena-business'
 
@@ -213,6 +213,22 @@ describe('ENA validated business drafts', () => {
   it('does not invent tax inclusion treatment or a tax rate', async () => {
     expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT thuế suất 8%', actor, now)).toBeNull()
     expect(await parseEnaBusinessDraft('Thiết lập chính sách thuế VAT đã gồm thuế', actor, now)).toBeNull()
+  })
+
+  it('retires an exact active tax policy without changing historical invoice snapshots', async () => {
+    const draft = await parseEnaBusinessDraft('Ngừng chính sách thuế VAT', actor, now)
+    expect(draft?.kind).toBe('tax-policy')
+    if (draft?.kind !== 'tax-policy') throw new Error('Expected tax-policy retirement draft')
+    expect(draft.key).toBe('tax-vat')
+    expect(draft.input.active).toBe(false)
+  })
+
+  it('retires an exact employee commission policy', async () => {
+    const draft = await parseEnaBusinessDraft('Ngừng chính sách hoa hồng cho nhân viên Trần Minh', actor, now)
+    expect(draft?.kind).toBe('commission-policy')
+    if (draft?.kind !== 'commission-policy') throw new Error('Expected commission retirement draft')
+    expect(draft.key).toBe('commission-minh')
+    expect(draft.input.active).toBe(false)
   })
 
   it('updates an existing commission policy for an exact employee', async () => {
