@@ -28,8 +28,6 @@ function RootLayout(){
   return()=>window.removeEventListener('keydown',onKeyDown)
  },[drawerOpen])
  return <main className="shell">
-  <video className="salon-video-background" autoPlay loop muted playsInline aria-hidden="true" preload="metadata"><source src="/videos/videosalo.mp4" type="video/mp4"/></video>
-  <div className="salon-video-tint" aria-hidden="true"/>
   {drawerOpen&&<button type="button" className="nav-drawer-backdrop" aria-label="Đóng danh sách chức năng" onClick={()=>setDrawerOpen(false)}/>}
   <aside className={'sidebar'+(drawerOpen?' drawer-open':'')} aria-label="Danh sách chức năng" aria-hidden={!drawerOpen}>
    <div className="sidebar-topline">
