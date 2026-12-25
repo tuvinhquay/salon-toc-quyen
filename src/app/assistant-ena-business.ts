@@ -345,8 +345,12 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
   if (draft.kind === 'receive-order') {
     const saved = await receivePurchaseOrder(actor, draft.input)
     const verified = (await listPurchaseOrders(actor)).find(row => row.id === saved?.id)
-    const received = draft.input.lines.every(receivedLine => verified?.lines.some(line => line.productId === receivedLine.productId && line.receivedQuantity >= receivedLine.quantity))
-    if (!verified || !received) throw new Error('Đã gửi nhận hàng nhưng chưa xác minh lại được số lượng tồn.')
+    const received = draft.input.lines.every(receivedLine => {
+      const savedLine = saved?.lines.find(line => line.productId === receivedLine.productId)
+      const verifiedLine = verified?.lines.find(line => line.productId === receivedLine.productId)
+      return Boolean(savedLine && verifiedLine && verifiedLine.receivedQuantity === savedLine.receivedQuantity)
+    })
+    if (!verified || !saved || !received) throw new Error('Đã gửi nhận hàng nhưng chưa xác minh lại được số lượng tồn.')
     return 'Đã nhận hàng cho đơn ' + verified.orderNumber + '. Tồn kho và lô hàng đã được cập nhật, đơn hiện ở trạng thái ' + verified.status + '.'
   }
   if (draft.kind === 'tax-policy') {
