@@ -32,6 +32,13 @@ describe('ENA validated business drafts', () => {
     expect(await parseEnaBusinessDraft('Ghi khoản chi tiền điện bằng tiền mặt', actor, now)).toBeNull()
   })
 
+  it('creates a cash-session draft only with an explicit opening float', async () => {
+    const draft = await parseEnaBusinessDraft('Mở ca thu ngân với tiền đầu ca 1 triệu đồng', actor, now)
+    expect(draft?.kind).toBe('cash-open')
+    if (draft?.kind !== 'cash-open') throw new Error('Expected cash-open draft')
+    expect(draft.input.openingFloatVnd).toBe(1000000)
+  })
+
   it('does not interpret ordinary discussion as a write action', async () => {
     expect(await parseEnaBusinessDraft('Hôm nay doanh thu và chi phí thế nào?', actor, now)).toBeNull()
   })
