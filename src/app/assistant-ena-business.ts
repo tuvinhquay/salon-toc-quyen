@@ -1,10 +1,13 @@
 import type { ActorContext } from '../db/types'
-import type { AppointmentInput, EmployeeInput, ExpenseInput } from '../db/schema'
-import { createExpense, listCustomers, listServices, saveAppointment, saveEmployee } from '../db/repositories'
+import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput } from '../db/schema'
+import { addPayment, createExpense, createInvoice, listCustomers, listEmployees, listInvoices, listPayments, listServices, listShifts, saveAppointment, saveEmployee, saveShift } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
   | { kind: 'appointment'; input: AppointmentInput; preview: string }
+  | { kind: 'shift'; input: ShiftInput; preview: string }
+  | { kind: 'invoice'; input: InvoiceInput; preview: string }
+  | { kind: 'payment'; input: PaymentInput; preview: string }
   | { kind: 'expense'; input: ExpenseInput; preview: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -55,6 +58,53 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'employee', input, preview: 'Thêm nhân viên ' + input.fullName + ' · vai trò ' + input.role + (phone ? ' · ' + phone : '') }
   }
 
+  if (/(xep|tao|phan) ca/.test(q)) {
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+?)(?=\\s+(?:từ|tu)\\s+\\d{1,2}:\\d{2})/i)
+    const rangeMatch = prompt.match(/(?:từ|tu)\\s*(\\d{1,2}:\\d{2})\\s*(?:đến|den)\\s*(\\d{1,2}:\\d{2})/i)
+    if (!employeeMatch || !rangeMatch) return null
+    const employees = await listEmployees(actor)
+    const employeeKey = normalize(employeeMatch[1])
+    const matches = employees.filter(row => row.status === 'active' && normalize(row.fullName) === employeeKey)
+    if (matches.length !== 1) return null
+    const startAt = parseVietnamDateTime(prompt, now, rangeMatch[1])
+    const endAt = parseVietnamDateTime(prompt, now, rangeMatch[2])
+    if (!startAt || !endAt || Date.parse(endAt) <= Date.parse(startAt)) return null
+    const input: ShiftInput = { employeeId: matches[0].id, startAt, endAt, status: 'scheduled', notes: '' }
+    return { kind: 'shift', input, preview: 'Xếp ca cho ' + matches[0].fullName + ' · ' + new Date(startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' đến ' + new Date(endAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) }
+  }
+
+  if (/(lap|tao) hoa don/.test(q)) {
+    const customerMatch = prompt.match(/(?:cho khách|cho khach|khách hàng|khach hang)\\s+(.+?)\\s+(?:dịch vụ|dich vu)\\s+(.+)$/i)
+    if (!customerMatch) return null
+    const customers = await listCustomers(actor)
+    const customerKey = normalize(customerMatch[1])
+    const customerMatches = customers.filter(row => !row.archivedAt && normalize(row.fullName) === customerKey)
+    const services = await listServices(actor)
+    const serviceKey = normalize(customerMatch[2])
+    const serviceMatches = services.filter(row => row.active && normalize(row.name) === serviceKey)
+    if (customerMatches.length !== 1 || serviceMatches.length !== 1) return null
+    const customer = customerMatches[0], service = serviceMatches[0]
+    const invoiceNumber = 'ENA-' + now.getTime().toString(36).toUpperCase()
+    const input: InvoiceInput = {
+      invoiceNumber, customerId: customer.id, customerNameSnapshot: customer.fullName,
+      customerPhoneSnapshot: customer.phone, issuedAt: iso(now), notes: 'Tạo bởi ENA sau khi chủ tiệm xác nhận',
+      lines: [{ lineType: 'service', referenceId: service.id, description: service.name, quantity: 1, unitPriceVnd: service.priceVnd, discountVnd: 0, employeeId: null, consumptions: [] }],
+    }
+    return { kind: 'invoice', input, preview: 'Lập hóa đơn ' + invoiceNumber + ' cho ' + customer.fullName + ' · ' + service.name + ' · ' + vnd(service.priceVnd) + ' (chưa ghi nhận thanh toán)' }
+  }
+
+  if (/(ghi nhan|nhan|thu) thanh toan/.test(q) && /hoa don/.test(q)) {
+    const invoiceMatch = prompt.match(/hóa đơn\\s+([a-z0-9-]+)/i)
+    const amountVnd = parseMoney(prompt)
+    const method = /tiền mặt|tien mat|cash/i.test(prompt) ? 'cash' : /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer' : /thẻ|the|card/i.test(prompt) ? 'card' : null
+    if (!invoiceMatch || !amountVnd || !method) return null
+    const invoices = await listInvoices(actor)
+    const invoice = invoices.find(row => row.invoiceNumber.toLocaleLowerCase('vi') === invoiceMatch[1].toLocaleLowerCase('vi'))
+    if (!invoice || !['issued', 'partially_paid'].includes(invoice.status) || amountVnd > invoice.totalVnd - invoice.amountPaidVnd) return null
+    const input: PaymentInput = { invoiceId: invoice.id, method, amountVnd, paidAt: iso(now), reference: '' }
+    return { kind: 'payment', input, preview: 'Ghi nhận thanh toán hóa đơn ' + invoice.invoiceNumber + ' · ' + vnd(amountVnd) + ' · ' + (method === 'cash' ? 'tiền mặt' : method === 'bank_transfer' ? 'chuyển khoản' : 'thẻ') }
+  }
+
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
     const amountVnd = parseMoney(prompt)
     const categoryMatch = prompt.match(/(?:khoản chi|khoan chi|chi phí|chi phi)\s+(.+?)(?=\s+(?:số tiền|so tien|giá trị|gia tri|\d[\d.,]*\s*(?:đồng|dong|vnd|k|nghìn|ngàn|triệu)))/i)
@@ -102,6 +152,24 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await (await import('../db/repositories')).listAppointments(actor)).find(row => row.id === saved.id)
     if (!verified || verified.startAt !== draft.input.startAt) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được lịch hẹn.')
     return 'Đã tạo lịch hẹn cho ' + verified.customerNameSnapshot + ' lúc ' + new Date(verified.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + '. Đã đọc lại lịch để xác minh.'
+  }
+  if (draft.kind === 'shift') {
+    const saved = await saveShift(actor, draft.input)
+    const verified = (await listShifts(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.startAt !== draft.input.startAt || verified.endAt !== draft.input.endAt) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được ca làm.')
+    return 'Đã xếp ca cho nhân viên ' + verified.employeeId + '. Ca làm đã được đọc lại để xác minh.'
+  }
+  if (draft.kind === 'invoice') {
+    const saved = await createInvoice(actor, draft.input)
+    const verified = (await listInvoices(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.totalVnd !== saved.totalVnd) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được hóa đơn.')
+    return 'Đã lập hóa đơn ' + verified.invoiceNumber + ' · tổng cộng ' + vnd(verified.totalVnd) + '. Hóa đơn chưa được xem là đã thanh toán.'
+  }
+  if (draft.kind === 'payment') {
+    const saved = await addPayment(actor, draft.input)
+    const verified = (await listPayments(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.amountVnd !== draft.input.amountVnd) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được thanh toán.')
+    return 'Đã ghi nhận thanh toán ' + vnd(verified.amountVnd) + ' cho hóa đơn. Giao dịch đã được đọc lại để xác minh.'
   }
   const saved = await createExpense(actor, draft.input)
   const verified = (await (await import('../db/repositories')).listExpenses(actor)).find(row => row.id === saved.id)
