@@ -222,7 +222,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(huy|huy bo|ngung) don mua hang/.test(q)) {
-    const orderMatch = prompt.match(/(?:đơn|don)\s+([a-z0-9-]+)/i)
+    const orderMatch = prompt.match(/(?:đơn mua hàng|don mua hang)\s+([a-z0-9-]+)/i)
     if (!orderMatch) return null
     const orders = await listPurchaseOrders(actor)
     const matches = orders.filter(row => row.orderNumber.toLocaleLowerCase('vi') === orderMatch[1].toLocaleLowerCase('vi'))
