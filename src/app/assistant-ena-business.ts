@@ -1,6 +1,6 @@
 import type { ActorContext, AppointmentStatus } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
-import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
+import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder, archiveSupplier } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string; key?: string }
@@ -14,6 +14,7 @@ export type EnaBusinessDraft =
   | { kind: 'cash-close'; input: CashSessionCloseInput; preview: string }
   | { kind: 'expense'; input: ExpenseInput; preview: string }
   | { kind: 'supplier'; input: SupplierInput; preview: string; key?: string }
+  | { kind: 'supplier-archive'; supplierId: string; supplierName: string; preview: string }
   | { kind: 'purchase-order'; input: PurchaseOrderInput; preview: string }
   | { kind: 'receive-order'; input: ReceivePurchaseOrderInput; preview: string }
   | { kind: 'cancel-purchase-order'; purchaseOrderId: string; orderNumber: string; receivedQuantity: number; preview: string }
@@ -214,6 +215,18 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (refundable.length !== 1 || amountVnd > refundable[0].remaining) return null
     const input: RefundInput = { paymentId: refundable[0].payment.id, amountVnd, method, reason: reasonMatch[1].trim(), refundedAt: iso(now) }
     return { kind: 'refund', input, preview: 'Hoàn ' + vnd(amountVnd) + ' cho hóa đơn ' + invoice.invoiceNumber + ' · lý do: ' + input.reason }
+  }
+
+  if (/luu tru nha cung cap/.test(q)) {
+    const nameMatch = prompt.match(/lưu trữ nhà cung cấp\\s+(.+)$/i)
+    if (!nameMatch) return null
+    const suppliers = await listSuppliers(actor)
+    const matches = suppliers.filter(row => normalize(row.name) === normalize(nameMatch[1]))
+    if (matches.length !== 1) return null
+    const orders = await listPurchaseOrders(actor)
+    const openOrders = orders.filter(row => row.supplierId === matches[0].id && ['submitted', 'partially_received'].includes(row.status))
+    if (openOrders.length) return null
+    return { kind: 'supplier-archive', supplierId: matches[0].id, supplierName: matches[0].name, preview: 'Lưu trữ nhà cung cấp ' + matches[0].name + ' · các đơn mua hàng và lịch sử nhập kho cũ vẫn được giữ nguyên' }
   }
 
   if (/(cap nhat|sua) nha cung cap/.test(q)) {
@@ -485,6 +498,12 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await listCashSessions(actor)).find(row => row.id === saved.id)
     if (!verified || verified.status !== 'closed') throw new Error('Đã gửi đóng ca nhưng chưa xác minh lại được ca thu ngân.')
     return 'Đã đóng ca thu ngân. Tiền dự kiến: ' + vnd(verified.expectedCashVnd ?? 0) + ' · tiền kiểm đếm: ' + vnd(verified.countedCashVnd ?? 0) + ' · chênh lệch: ' + vnd(verified.differenceVnd ?? 0) + '.'
+  }
+  if (draft.kind === 'supplier-archive') {
+    const saved = await archiveSupplier(actor, draft.supplierId)
+    const stillActive = (await listSuppliers(actor)).some(row => row.id === saved.id)
+    if (!saved.archivedAt || stillActive) throw new Error('Đã gửi lưu trữ nhưng chưa xác minh lại được trạng thái nhà cung cấp.')
+    return 'Đã lưu trữ nhà cung cấp ' + draft.supplierName + '. Lịch sử đơn mua hàng và nhập kho cũ vẫn được giữ nguyên.'
   }
   if (draft.kind === 'supplier') {
     const saved = await saveSupplier(actor, draft.input, draft.key)
