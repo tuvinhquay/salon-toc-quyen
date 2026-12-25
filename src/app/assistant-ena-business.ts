@@ -360,8 +360,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
       : /da den|check in|xac nhan/.test(q) ? (/da den|check in/.test(q) ? 'checked_in' : 'confirmed')
       : null
     if (nextStatus) {
-      const customerMatch = prompt.match(/(?:cho khách|cho khach|của khách|cua khach|khách hàng|khach hang)\\s+(.+?)(?=\\s+(?:ngày|ngay))/i)
-      const timeMatch = prompt.match(/(?:lúc|luc|vào lúc|vao luc)\\s*(\\d{1,2}:\\d{2})/i)
+      const customerMatch = prompt.match(/(?:cho khách|cho khach|của khách|cua khach|khách hàng|khach hang)\s+(.+?)(?=\s+(?:ngày|ngay))/i)
+      const timeMatch = prompt.match(/(?:lúc|luc|vào lúc|vao luc)\s*(\d{1,2}:\d{2})/i)
       if (!customerMatch || !timeMatch) return null
       const startAt = parseVietnamDateTime(prompt, now, timeMatch[1])
       if (!startAt) return null
