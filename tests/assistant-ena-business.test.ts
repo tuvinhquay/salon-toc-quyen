@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/db/repositories', () => ({
-  listEmployees: vi.fn(async () => [{ id: 'employee-minh', fullName: 'Trần Minh', status: 'active' }]),
+  listEmployees: vi.fn(async () => [{ id: 'employee-minh', fullName: 'Trần Minh', status: 'active', role: 'stylist', phone: '0901111111', email: null, joinedAt: '2026-01-01T00:00:00.000Z', notes: '' }]),
   listCustomers: vi.fn(async () => [{ id: 'customer-1', fullName: 'Nguyễn Văn A', phone: '0901234567', archivedAt: null }]),
   listServices: vi.fn(async () => [{ id: 'service-cut', name: 'Cắt tóc', active: true, priceVnd: 150000, durationMinutes: 30 }]),
   listAppointments: vi.fn(async () => [{ id: 'appointment-1', customerId: 'customer-1', customerNameSnapshot: 'Nguyễn Văn A', startAt: '2026-12-26T03:00:00.000Z', endAt: '2026-12-26T03:30:00.000Z', status: 'scheduled' }]),
@@ -64,6 +64,24 @@ describe('ENA validated business drafts', () => {
     expect(draft.input.fullName).toBe('Nguyễn Văn An')
     expect(draft.input.role).toBe('stylist')
     expect(draft.input.phone).toBe('0901234567')
+  })
+
+  it('updates an exact employee record and preserves its identity', async () => {
+    const draft = await parseEnaBusinessDraft('Cập nhật nhân viên Trần Minh vai trò quản lý, số điện thoại 0912345678', actor, now)
+    expect(draft?.kind).toBe('employee')
+    if (draft?.kind !== 'employee') throw new Error('Expected employee update draft')
+    expect(draft.key).toBe('employee-minh')
+    expect(draft.input.role).toBe('manager')
+    expect(draft.input.phone).toBe('0912345678')
+  })
+
+  it('deactivates an exact employee without guessing a replacement role', async () => {
+    const draft = await parseEnaBusinessDraft('Ngừng nhân viên Trần Minh', actor, now)
+    expect(draft?.kind).toBe('employee')
+    if (draft?.kind !== 'employee') throw new Error('Expected employee deactivation draft')
+    expect(draft.key).toBe('employee-minh')
+    expect(draft.input.status).toBe('inactive')
+    expect(draft.input.role).toBe('stylist')
   })
 
   it('does not guess an employee role', async () => {
