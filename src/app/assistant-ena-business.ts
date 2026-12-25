@@ -220,24 +220,27 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(thiet lap|tao|cap nhat) chinh sach hoa hong/.test(q)) {
-    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\s+(.+?)(?=\s+(?:hoa hồng|hoa hong))/i)
-    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\s+(.+?)(?=\s+(?:hoa hồng|hoa hong))/i)
-    const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:là|la|mức|muc)?\s*(\d+(?:[.,]\d+)?)\s*%/i)
-    const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\s*(?:cố định|co dinh)\s*([\d.,]+)\s*(?:đồng|dong|vnd)?/i)
-    if ((!employeeMatch && !serviceMatch) || (employeeMatch && serviceMatch)) return null
+    const employeeMatch = prompt.match(/(?:cho nhân viên|cho nhan vien)\\s+(.+?)(?=\\s+(?:cho dịch vụ|cho dich vu|hoa hồng|hoa hong))/i)
+    const serviceMatch = prompt.match(/(?:cho dịch vụ|cho dich vu)\\s+(.+?)(?=\\s+(?:hoa hồng|hoa hong))/i)
+    const percentMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:là|la|mức|muc)?\\s*(\\d+(?:[.,]\\d+)?)\\s*%/i)
+    const fixedMatch = prompt.match(/(?:hoa hồng|hoa hong)\\s*(?:cố định|co dinh)\\s*([\\d.,]+)\\s*(?:đồng|dong|vnd)?/i)
+    if (!employeeMatch && !serviceMatch) return null
     const employees = employeeMatch ? await listEmployees(actor) : []
     const services = serviceMatch ? await listServices(actor) : []
-    const targets = employeeMatch ? employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(employeeMatch[1])) : services.filter(row => row.active && normalize(row.name) === normalize(serviceMatch![1]))
-    if (targets.length !== 1) return null
+    const employeeMatches = employeeMatch ? employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(employeeMatch[1])) : []
+    const serviceMatches = serviceMatch ? services.filter(row => row.active && normalize(row.name) === normalize(serviceMatch[1])) : []
+    if ((employeeMatch && employeeMatches.length !== 1) || (serviceMatch && serviceMatches.length !== 1)) return null
     const mode = percentMatch ? 'percent' : fixedMatch ? 'fixed_vnd' : null
     const value = percentMatch ? Number(percentMatch[1].replace(',', '.')) : fixedMatch ? Number(fixedMatch[1].replace(/[.,]/g, '')) : NaN
     if (!mode || !Number.isFinite(value) || value < 0 || (mode === 'percent' && value > 100) || (mode === 'fixed_vnd' && !Number.isInteger(value))) return null
-    const input: CommissionPolicyInput = { employeeId: employeeMatch ? targets[0].id : null, serviceId: serviceMatch ? targets[0].id : null, mode, value, effectiveFrom: iso(now), effectiveTo: null, active: true }
+    const employee = employeeMatches[0]
+    const service = serviceMatches[0]
+    const input: CommissionPolicyInput = { employeeId: employee?.id ?? null, serviceId: service?.id ?? null, mode, value, effectiveFrom: iso(now), effectiveTo: null, active: true }
     const existing = await listCommissionPolicies(actor)
     const duplicate = existing.some(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
     if (duplicate) return null
-    const targetName = employeeMatch ? employeeMatch[1].trim() : serviceMatch![1].trim()
-    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + (employeeMatch ? 'cho ' : 'cho dịch vụ ') + targetName + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
+    const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ')
+    return { kind: 'commission-policy', input, preview: 'Thiết lập hoa hồng ' + target + ' · ' + (mode === 'percent' ? value + '%' : vnd(value)) + ' · hiệu lực từ hiện tại' }
   }
 
   if (/(ghi|tao|them|nhap) (khoan chi|chi phi)/.test(q)) {
