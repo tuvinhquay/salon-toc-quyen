@@ -67,6 +67,18 @@ describe('ENA system appearance control', () => {
     expect(saved.muted).toBe('#f5f5f5')
   })
 
+  it('changes a specific field-label color using a requested hex code', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('Đổi nhãn trường nhập sang màu #ff0000')
+    expect(answer).toContain('nhãn trường nhập')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').fieldLabel).toBe('#ff0000')
+  })
+
   it('does not claim source-code changes were completed', () => {
     const answer = executeEnaSystemControl('Đổi tên tính năng quản lý kho và thêm icon 3D')
     expect(answer).toContain('chưa tự sửa')
