@@ -6,7 +6,7 @@ export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string; key?: string }
   | { kind: 'appointment'; input: AppointmentInput; preview: string }
   | { kind: 'appointment-status'; appointmentId: string; nextStatus: AppointmentStatus; preview: string }
-  | { kind: 'shift'; input: ShiftInput; preview: string }
+  | { kind: 'shift'; input: ShiftInput; preview: string; key?: string }
   | { kind: 'invoice'; input: InvoiceInput; preview: string }
   | { kind: 'payment'; input: PaymentInput; preview: string }
   | { kind: 'refund'; input: RefundInput; preview: string }
@@ -80,6 +80,24 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const status = /ngung|nghi viec|tam nghi/.test(q) ? 'inactive' : /kich hoat|hoat dong lai/.test(q) ? 'active' : old?.status ?? 'active'
     const input: EmployeeInput = { fullName: old?.fullName ?? nameMatch[1].trim(), phone, email, role: nextRole, status, joinedAt: old?.joinedAt ?? iso(now), notes: old?.notes ?? '' }
     return { kind: 'employee', input, key: old?.id, preview: (old ? 'Cập nhật' : 'Thêm') + ' nhân viên ' + input.fullName + ' · vai trò ' + input.role + (status === 'inactive' ? ' · ngừng hoạt động' : '') + (phone ? ' · ' + phone : '') }
+  }
+
+  if (/(huy|huy bo) ca lam/.test(q)) {
+    const employeeMatch = prompt.match(/(?:cho|của|cua) nhân viên\\s+(.+?)(?=\\s+(?:ngày|ngay))/i)
+    const rangeMatch = prompt.match(/(?:từ|tu)\\s*(\\d{1,2}:\\d{2})\\s*(?:đến|den)\\s*(\\d{1,2}:\\d{2})/i)
+    if (!employeeMatch || !rangeMatch) return null
+    const startAt = parseVietnamDateTime(prompt, now, rangeMatch[1])
+    const endAt = parseVietnamDateTime(prompt, now, rangeMatch[2])
+    if (!startAt || !endAt || Date.parse(endAt) <= Date.parse(startAt)) return null
+    const employees = await listEmployees(actor)
+    const employeeMatches = employees.filter(row => normalize(row.fullName) === normalize(employeeMatch[1]))
+    if (employeeMatches.length !== 1) return null
+    const shifts = await listShifts(actor)
+    const matches = shifts.filter(row => row.employeeId === employeeMatches[0].id && row.startAt === startAt && row.endAt === endAt && row.status === 'scheduled')
+    if (matches.length !== 1) return null
+    const shift = matches[0]
+    const input: ShiftInput = { employeeId: shift.employeeId, startAt: shift.startAt, endAt: shift.endAt, status: 'cancelled', notes: shift.notes }
+    return { kind: 'shift', key: shift.id, input, preview: 'Hủy ca làm của ' + employeeMatches[0].fullName + ' ngày ' + new Date(startAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' · ' + new Date(startAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) + '–' + new Date(endAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) }
   }
 
   if (/(xep|tao|phan) ca/.test(q)) {
@@ -432,11 +450,11 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     return 'Đã tạo lịch hẹn cho ' + verified.customerNameSnapshot + ' lúc ' + new Date(verified.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + '. Đã đọc lại lịch để xác minh.'
   }
   if (draft.kind === 'shift') {
-    const saved = await saveShift(actor, draft.input)
+    const saved = await saveShift(actor, draft.input, draft.key)
     const verified = (await listShifts(actor)).find(row => row.id === saved.id)
     if (!verified || verified.startAt !== draft.input.startAt || verified.endAt !== draft.input.endAt) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được ca làm.')
     const employee = (await listEmployees(actor)).find(row => row.id === verified.employeeId)
-    return 'Đã xếp ca cho ' + (employee?.fullName ?? 'nhân viên') + '. Ca làm đã được đọc lại để xác minh.'
+    return (draft.key ? 'Đã hủy ca làm của ' : 'Đã xếp ca cho ') + (employee?.fullName ?? 'nhân viên') + '. Trạng thái ca: ' + verified.status + '. Đã đọc lại để xác minh.'
   }
   if (draft.kind === 'invoice') {
     const saved = await createInvoice(actor, draft.input)
