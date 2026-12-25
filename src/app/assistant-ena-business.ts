@@ -1,6 +1,6 @@
 import type { ActorContext } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
-import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy } from '../db/repositories'
+import { addPayment, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder } from '../db/repositories'
 
 export type EnaBusinessDraft =
   | { kind: 'employee'; input: EmployeeInput; preview: string }
@@ -15,6 +15,7 @@ export type EnaBusinessDraft =
   | { kind: 'supplier'; input: SupplierInput; preview: string; key?: string }
   | { kind: 'purchase-order'; input: PurchaseOrderInput; preview: string }
   | { kind: 'receive-order'; input: ReceivePurchaseOrderInput; preview: string }
+  | { kind: 'cancel-purchase-order'; purchaseOrderId: string; orderNumber: string; receivedQuantity: number; preview: string }
   | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string; key?: string }
   | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string; key?: string }
 
@@ -220,6 +221,17 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     return { kind: 'purchase-order', input, preview: 'Tạo đơn mua hàng ' + orderNumber + ' · ' + supplierMatches[0].name + '\n' + previewLines.join('\n') + '\nTổng tiền: ' + vnd(Math.round(total)) }
   }
 
+  if (/(huy|huy bo|ngung) don mua hang/.test(q)) {
+    const orderMatch = prompt.match(/(?:đơn|don)\\s+([a-z0-9-]+)/i)
+    if (!orderMatch) return null
+    const orders = await listPurchaseOrders(actor)
+    const matches = orders.filter(row => row.orderNumber.toLocaleLowerCase('vi') === orderMatch[1].toLocaleLowerCase('vi'))
+    if (matches.length !== 1 || !['submitted', 'partially_received'].includes(matches[0].status)) return null
+    const order = matches[0]
+    const receivedQuantity = order.lines.reduce((sum, line) => sum + line.receivedQuantity, 0)
+    return { kind: 'cancel-purchase-order', purchaseOrderId: order.id, orderNumber: order.orderNumber, receivedQuantity, preview: 'Hủy đơn mua hàng ' + order.orderNumber + (receivedQuantity > 0 ? ' · giữ nguyên ' + receivedQuantity + ' đơn vị hàng đã nhận, chỉ hủy phần còn lại' : ' · đơn chưa nhận hàng') }
+  }
+
   if (/(nhan hang|nhap hang|ghi nhan nhap kho)/.test(q) && /don/.test(q)) {
     const orderMatch = prompt.match(/(?:đơn|don)\s+([a-z0-9-]+)/i)
     if (!orderMatch || orderMatch.index === undefined) return null
@@ -391,6 +403,12 @@ export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBus
     const verified = (await listPurchaseOrders(actor)).find(row => row.id === saved.id)
     if (!verified || verified.totalAmountVnd !== saved.totalAmountVnd || verified.lines.length !== draft.input.lines.length) throw new Error('Đã gửi lưu nhưng chưa xác minh lại được đơn mua hàng.')
     return 'Đã tạo đơn mua hàng ' + verified.orderNumber + ' · ' + vnd(verified.totalAmountVnd) + '. Đơn chưa được xem là hàng đã nhập kho.'
+  }
+  if (draft.kind === 'cancel-purchase-order') {
+    const saved = await cancelPurchaseOrder(actor, draft.purchaseOrderId)
+    const verified = (await listPurchaseOrders(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.status !== 'cancelled') throw new Error('Đã gửi hủy đơn nhưng chưa xác minh lại được trạng thái.')
+    return 'Đã hủy đơn mua hàng ' + verified.orderNumber + '. Số hàng đã nhận trước đó vẫn được giữ nguyên trong kho.'
   }
   if (draft.kind === 'receive-order') {
     const saved = await receivePurchaseOrder(actor, draft.input)
