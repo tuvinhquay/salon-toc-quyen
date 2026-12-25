@@ -17,7 +17,7 @@ function parseVietnamDateTime(prompt: string, now: Date, timeText: string): stri
   if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour > 23 || minute > 59) return null
   const localNow = new Date(now.getTime() + 7 * 60 * 60 * 1000)
   let year = localNow.getUTCFullYear(), month = localNow.getUTCMonth(), day = localNow.getUTCDate()
-  const dateMatch = prompt.match(/(?:ngày|ngay)\s*(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{4}))?/i)
+  const dateMatch = prompt.match(/(?:ngày|ngay)\s*(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?/i)
   if (/ngay mai|hom sau/.test(normalized)) day += 1
   if (/ngay kia/.test(normalized)) day += 2
   if (dateMatch) {
