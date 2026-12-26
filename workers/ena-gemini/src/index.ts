@@ -169,12 +169,23 @@ async function handleGemini(request: Request, env: Env): Promise<Response> {
   const payload = await upstream.json().catch(() => null) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>
     promptFeedback?: { blockReason?: string }
-    error?: { status?: string; code?: number }
+    error?: { status?: string; code?: number; message?: string }
   } | null
   if (!upstream.ok) {
     const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : 502
+    const upstreamMessage = (payload?.error?.message || '').toLowerCase()
+    const preconditionReason = upstreamMessage.includes('billing')
+      ? 'BILLING_REQUIRED'
+      : upstreamMessage.includes('location') && (upstreamMessage.includes('supported') || upstreamMessage.includes('country'))
+        ? 'LOCATION_UNSUPPORTED'
+        : upstreamMessage.includes('not enabled') || upstreamMessage.includes('has not been used')
+          ? 'API_NOT_ENABLED'
+          : upstreamMessage.includes('allowlist') || upstreamMessage.includes('allow list') || upstreamMessage.includes('not allow')
+            ? 'MODEL_ACCESS_RESTRICTED'
+            : 'PRECONDITION_UNSPECIFIED'
     const diagnostic = upstream.status === 400
-      ? 'GEMINI_UPSTREAM_ERROR_HTTP_400_' + (payload?.error?.status || 'INVALID_ARGUMENT')
+      ? 'GEMINI_UPSTREAM_ERROR_HTTP_400_' + (payload?.error?.status || 'INVALID_ARGUMENT') +
+        ((payload?.error?.status || '').toUpperCase() === 'FAILED_PRECONDITION' ? '_' + preconditionReason : '')
       : upstream.status === 401 || upstream.status === 403
         ? 'GEMINI_API_KEY_REJECTED'
         : upstream.status === 404
