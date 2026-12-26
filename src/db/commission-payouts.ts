@@ -63,6 +63,7 @@ export async function createCommissionPayout(actor: ActorContext, input: Commiss
         lineId: line.lineId,
         serviceName: line.serviceName,
         quantity: invoice.lines.find((item) => item.id === line.lineId)?.quantity ?? 0,
+        commissionBasis: line.commissionBasis,
         commissionBaseVnd: line.commissionBaseVnd,
         collectionRatio: line.collectionRatio,
         policyId: line.policyId,
@@ -79,9 +80,8 @@ export async function createCommissionPayout(actor: ActorContext, input: Commiss
     id: makeId(), salonId: actor.salonId, employeeId: employee.id,
     periodStart: input.periodStart, periodEnd: input.periodEnd, amountVnd,
     method: input.method, paidAt: input.paidAt, reference: input.reference?.trim().slice(0, 200) ?? '',
-    commissionBasis: calculationSnapshot.some((line) =>
-      policies.find((policy) => policy.id === line.policyId)?.commissionBasis === 'paid_total_inc_tax')
-      ? 'paid_total_inc_tax' : 'service_net_ex_tax',
+    commissionBasis: new Set(calculationSnapshot.map((line) => line.commissionBasis)).size > 1
+      ? 'mixed' : calculationSnapshot[0].commissionBasis,
     status: 'paid', invoiceIds: [...new Set(calculationSnapshot.map((line) => line.invoiceId))],
     calculationSnapshot, createdAt: at, updatedAt: at, revision: 1,
     createdBy: actor.actorId, updatedBy: actor.actorId, deviceId: actor.deviceId,
