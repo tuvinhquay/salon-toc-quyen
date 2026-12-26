@@ -65,7 +65,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   const q = normalize(prompt)
 
   if (/(kiem ke|kiem dem|dieu chinh ton kho)/.test(q)) {
-    const countMatch = prompt.match(/(?:kiểm kê|kiểm đếm|điều chỉnh tồn kho)\\s+(?:kho|sản phẩm|mặt hàng|vật tư)?\\s*(.+?)\\s+(?:còn|thực tế|đếm được)\\s*([\\d.,]+)/i)
+    const countMatch = prompt.match(/(?:kiểm kê|kiểm đếm|điều chỉnh tồn kho)\s+(?:kho|sản phẩm|mặt hàng|vật tư)?\s*(.+?)\s+(?:còn|thực tế|đếm được)\s*([\d.,]+)/i)
     if (!countMatch) return null
     const productName = countMatch[1].trim()
     const countedQuantity = Number(countMatch[2].replace(',', '.'))
@@ -73,9 +73,9 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const products = await listProducts(actor)
     const matches = products.filter(row => row.active && normalize(row.name) === normalize(productName))
     if (matches.length !== 1) return null
-    const reasonMatch = prompt.match(/(?:lý do|ly do)\\s+(.+)$/i)
+    const reasonMatch = prompt.match(/(?:lý do|ly do)\s+(.+)$/i)
     const reason = reasonMatch?.[1].trim() || 'Chủ salon xác nhận kiểm kê thực tế'
-    const costMatch = prompt.match(/(?:giá vốn|gia von)\\s*[:=]?\\s*([\\d.,]+)/i)
+    const costMatch = prompt.match(/(?:giá vốn|gia von)\s*[:=]?\s*([\d.,]+)/i)
     const unitCostVnd = costMatch ? Number(costMatch[1].replace(/[.,]/g, '')) : 0
     const product = matches[0]
     const lots = await listInventoryLots(actor, product.id)
@@ -85,8 +85,8 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   }
 
   if (/(chot|chi|thanh toan) hoa hong/.test(q) && /nhan vien/.test(q)) {
-    const employeeMatch = prompt.match(/nhân viên\\s+(.+?)(?=\\s+(?:từ|tu)\\s*(?:ngày|ngay)?\\s*\\d)/i)
-    const dates = [...prompt.matchAll(/(?:từ|tu|đến|den)\\s*(?:ngày|ngay)?\\s*(\\d{1,2}[/.]\\d{1,2}[/.]\\d{4})/gi)]
+    const employeeMatch = prompt.match(/nhân viên\s+(.+?)(?=\s+(?:từ|tu)\s*(?:ngày|ngay)?\s*\d)/i)
+    const dates = [...prompt.matchAll(/(?:từ|tu|đến|den)\s*(?:ngày|ngay)?\s*(\d{1,2}[/.]\d{1,2}[/.]\d{4})/gi)]
     if (!employeeMatch || dates.length !== 2) return null
     const parseBound = (raw: string, end: boolean) => {
       const [day, month, year] = raw.split(/[/.]/).map(Number)
@@ -102,7 +102,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const method = /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer'
       : /thẻ|the|card/i.test(prompt) ? 'card'
       : /khác|khac/i.test(prompt) ? 'other' : 'cash'
-    const referenceMatch = prompt.match(/(?:mã tham chiếu|ma tham chieu|ghi chú|ghi chu)\\s*[:=]?\\s*(.+)$/i)
+    const referenceMatch = prompt.match(/(?:mã tham chiếu|ma tham chieu|ghi chú|ghi chu)\s*[:=]?\s*(.+)$/i)
     const input: CommissionPayoutInput = { employeeId: matches[0].id, periodStart: iso(start), periodEnd: iso(end), method,
       paidAt: iso(now), reference: referenceMatch?.[1].trim() ?? '' }
     return { kind: 'commission-payout', input, preview: 'Ghi sổ chi trả hoa hồng cho ' + matches[0].fullName + ' từ ' + dates[0][1] + ' đến ' + dates[1][1] + '. Chỉ hóa đơn đã thu đủ mới được tính.' }
