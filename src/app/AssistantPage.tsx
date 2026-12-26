@@ -203,6 +203,10 @@ export function AssistantPage() {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
         return
       }
+      if (/(ena|em).{0,45}(doc|xem|ghi|sua|cap nhat).{0,45}(du lieu|thong tin|he thong|salon|tiem)|co the.{0,35}(doc|ghi|sua).{0,30}(du lieu|thong tin|he thong)/.test(normalizedPrompt)) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ có anh. ENA có thể đọc số liệu salon trong phạm vi được ứng dụng hỗ trợ; với dữ liệu nhạy cảm, em sẽ xin phép anh trước từng yêu cầu. ENA cũng có thể tạo và cập nhật một số nghiệp vụ như nhân viên, lịch hẹn, hóa đơn, khoản chi, đơn mua hàng, kiểm kê kho và chính sách thuế/hoa hồng. Trước khi ghi dữ liệu, em phải đưa bản xem trước để anh kiểm tra và xác nhận; sau đó em đọc lại để xác minh. Em cũng có thể tự áp dụng các thay đổi giao diện được hỗ trợ như màu chữ, cỡ chữ, độ tương phản và video nền. Em không tự sửa mã nguồn, Firebase, quyền hệ thống hay cấu hình máy chủ chỉ bằng câu lệnh chat. Anh có thể thử bằng các yêu cầu cụ thể; em sẽ báo rõ thao tác nào được hỗ trợ và thao tác nào chưa.' , source: 'local' }])
+        return
+      }
       if (pendingBusinessDraft) {
         if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
           setPendingBusinessDraft(null)
