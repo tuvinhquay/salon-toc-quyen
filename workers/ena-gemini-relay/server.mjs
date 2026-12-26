@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { createServer } from 'node:http'
 import { createHandler } from './src/handler.mjs'
 
