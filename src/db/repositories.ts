@@ -206,7 +206,7 @@ export async function addPayment(a:ActorContext,input:PaymentInput){
  if(d.method==='cash'){cashSession=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(!cashSession)throw Error('Cần mở ca thu ngân trước khi nhận tiền mặt.')}
  const t=now(),payment:Payment={id:id(),salonId:a.salonId,invoiceId:invoice.id,cashSessionId:cashSession?.id??null,method:d.method,amountVnd:d.amountVnd,paidAt:d.paidAt,reference:d.reference,status:'completed',createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
  const updated:Invoice={...invoice,amountPaidVnd:invoice.amountPaidVnd+d.amountVnd,status:invoice.amountPaidVnd+d.amountVnd>=invoice.totalVnd?'paid':'partially_paid',updatedAt:t,revision:invoice.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
- await salonDb.transaction('rw',salonDb.invoices,salonDb.payments,salonDb.refunds,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents,async()=>{
+ await salonDb.transaction('rw',[salonDb.invoices,salonDb.payments,salonDb.refunds,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
   await salonDb.payments.add(payment)
   await salonDb.invoices.put(updated)
   await salonDb.auditEvents.add(audit(a,'payment',payment.id,'paid','Nhận thanh toán '+d.amountVnd+' VND'))
@@ -228,7 +228,7 @@ export async function refundPayment(a:ActorContext,input:RefundInput){
  const newPaid=Math.max(0,invoice.amountPaidVnd-d.amountVnd),totalRefunded=already+d.amountVnd
  const updatedPayment:Payment={...payment,status:totalRefunded>=payment.amountVnd?'refunded':'partially_refunded',updatedAt:t,revision:payment.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
  const updatedInvoice:Invoice={...invoice,amountPaidVnd:newPaid,status:newPaid===0?'refunded':newPaid<invoice.totalVnd?'partially_paid':'paid',updatedAt:t,revision:invoice.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
- await salonDb.transaction('rw',salonDb.refunds,salonDb.payments,salonDb.invoices,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents,async()=>{
+ await salonDb.transaction('rw',[salonDb.refunds,salonDb.payments,salonDb.invoices,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
   await salonDb.refunds.add(refund)
   await salonDb.payments.put(updatedPayment)
   await salonDb.invoices.put(updatedInvoice)
