@@ -65,7 +65,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
   const q = normalize(prompt)
 
   if (/(kiem ke|kiem dem|dieu chinh ton kho)/.test(q)) {
-    const countMatch = prompt.match(/(?:kiểm kê|kiểm đếm|điều chỉnh tồn kho)\\s+(?:sản phẩm|mặt hàng|vật tư)?\\s*(.+?)\\s+(?:còn|thực tế|đếm được)\\s*([\\d.,]+)/i)
+    const countMatch = prompt.match(/(?:kiểm kê|kiểm đếm|điều chỉnh tồn kho)\\s+(?:kho|sản phẩm|mặt hàng|vật tư)?\\s*(.+?)\\s+(?:còn|thực tế|đếm được)\\s*([\\d.,]+)/i)
     if (!countMatch) return null
     const productName = countMatch[1].trim()
     const countedQuantity = Number(countMatch[2].replace(',', '.'))
@@ -90,8 +90,9 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (!employeeMatch || dates.length !== 2) return null
     const parseBound = (raw: string, end: boolean) => {
       const [day, month, year] = raw.split(/[/.]/).map(Number)
-      const value = new Date(Date.UTC(year, month - 1, day, end ? 16 : -7, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0))
-      return value.getUTCFullYear() === (end && value.getUTCHours() < 17 ? year : value.getUTCFullYear()) ? value : null
+      const calendarDate = new Date(Date.UTC(year, month - 1, day))
+      if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) return null
+      return new Date(Date.UTC(year, month - 1, day, end ? 16 : -7, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0))
     }
     const start = parseBound(dates[0][1], false), end = parseBound(dates[1][1], true)
     if (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return null
