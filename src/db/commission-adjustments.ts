@@ -4,6 +4,22 @@ import type { ActorContext, CommissionPayoutAdjustment, Invoice } from './types'
 const makeId = () => crypto.randomUUID()
 const timestamp = () => new Date().toISOString()
 
+export function calculateCommissionAdjustmentDelta(
+  originalCommissionVnd: number,
+  netCollectedAtPayoutVnd: number,
+  postPayoutRefundsVnd: number,
+  postPayoutPaymentsVnd: number,
+  previousSignedAdjustmentVnd: number,
+) {
+  if (![originalCommissionVnd, netCollectedAtPayoutVnd, postPayoutRefundsVnd,
+    postPayoutPaymentsVnd, previousSignedAdjustmentVnd].every(Number.isFinite) ||
+    originalCommissionVnd <= 0 || netCollectedAtPayoutVnd <= 0) return 0
+  const signedOutflow = postPayoutRefundsVnd - postPayoutPaymentsVnd
+  const target = Math.round(originalCommissionVnd *
+    Math.max(-1, Math.min(1, signedOutflow / netCollectedAtPayoutVnd)))
+  return target - previousSignedAdjustmentVnd
+}
+
 /**
  * Reconciles post-payout collections/refunds against each immutable payout
  * snapshot. A refund creates a clawback; a later collection can release it.
@@ -42,14 +58,13 @@ export async function reconcileCommissionPayoutsForInvoice(
       .reduce((sum, row) => sum + row.amountVnd, 0)
     const postPayoutRefunds = refunds.filter((row) => afterPayout(row.createdAt))
       .reduce((sum, row) => sum + row.amountVnd, 0)
-    const signedOutflow = postPayoutRefunds - postPayoutPayments
-    const targetSignedAdjustment = Math.round(
-      originalCommission * Math.max(-1, Math.min(1, signedOutflow / netCollectedAtPayout)),
-    )
     const previousSignedAdjustment = allAdjustments
       .filter((row) => row.payoutId === payout.id)
       .reduce((sum, row) => sum + (row.direction === 'decrease' ? row.amountVnd : -row.amountVnd), 0)
-    const delta = targetSignedAdjustment - previousSignedAdjustment
+    const delta = calculateCommissionAdjustmentDelta(
+      originalCommission, netCollectedAtPayout, postPayoutRefunds,
+      postPayoutPayments, previousSignedAdjustment,
+    )
     if (!delta) continue
 
     const at = timestamp()
