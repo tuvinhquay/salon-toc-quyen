@@ -1,0 +1,22 @@
+name: Test ENA Gemini Regional Relay
+
+on:
+  pull_request:
+    branches: [phase-58-owner-simple-operations-ena]
+    paths:
+      - 'workers/ena-gemini-relay/**'
+      - 'workers/ena-gemini/src/index.ts'
+      - '.github/workflows/test-ena-gemini-relay.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/ena-gemini-relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
