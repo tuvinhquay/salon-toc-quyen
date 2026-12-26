@@ -320,6 +320,35 @@ describe('ENA validated business drafts', () => {
     expect(await parseEnaBusinessDraft('Thiết lập chính sách hoa hồng cho nhân viên An', actor, now)).toBeNull()
   })
 
+  it('drafts an exact physical stock count with a read-back preview', async () => {
+    const draft = await parseEnaBusinessDraft('Kiểm kê kho Dầu gội còn 7 chai, lý do kiểm đếm cuối ngày', actor, now)
+    expect(draft?.kind).toBe('inventory-count')
+    if (draft?.kind !== 'inventory-count') throw new Error('Expected inventory-count draft')
+    expect(draft.productId).toBe('product-shampoo')
+    expect(draft.countedQuantity).toBe(7)
+    expect(draft.preview).toContain('10 chai → số đếm thực tế 7 chai')
+  })
+
+  it('does not draft an inventory count when the product is ambiguous or quantity is missing', async () => {
+    expect(await parseEnaBusinessDraft('Kiểm kê kho Dầu gội', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Kiểm kê kho sản phẩm lạ còn 7 chai', actor, now)).toBeNull()
+  })
+
+  it('drafts a commission payout only for one named employee and an explicit date range', async () => {
+    const draft = await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên Trần Minh từ ngày 01/12/2026 đến ngày 15/12/2026 bằng tiền mặt', actor, now)
+    expect(draft?.kind).toBe('commission-payout')
+    if (draft?.kind !== 'commission-payout') throw new Error('Expected commission-payout draft')
+    expect(draft.input.employeeId).toBe('employee-minh')
+    expect(draft.input.periodStart).toBe('2026-11-30T17:00:00.000Z')
+    expect(draft.input.periodEnd).toBe('2026-12-15T16:59:59.999Z')
+    expect(draft.input.method).toBe('cash')
+  })
+
+  it('does not draft commission payout when the employee or date range is ambiguous', async () => {
+    expect(await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên Trần Minh', actor, now)).toBeNull()
+    expect(await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên không có từ ngày 01/12/2026 đến ngày 15/12/2026', actor, now)).toBeNull()
+  })
+
   it('does not interpret ordinary discussion as a write action', async () => {
     expect(await parseEnaBusinessDraft('Hôm nay doanh thu và chi phí thế nào?', actor, now)).toBeNull()
   })
