@@ -23,7 +23,42 @@ export async function saveEmployee(a:ActorContext,input:EmployeeInput,key?:strin
 export async function listShifts(a:ActorContext){assertActor(a);return salonDb.workShifts.where('salonId').equals(a.salonId).sortBy('startAt')}
 export async function saveShift(a:ActorContext,input:ShiftInput,key?:string){assertActor(a);const d=shiftInputSchema.parse(input),employee=await salonDb.employees.get(d.employeeId),old=key?await salonDb.workShifts.get(key):undefined;if(!employee||employee.salonId!==a.salonId||employee.status!=='active')throw Error('Nhân viên không hợp lệ hoặc đã ngừng hoạt động.');if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy ca làm.');const conflicts=await salonDb.workShifts.where('salonId').equals(a.salonId).filter(s=>s.employeeId===d.employeeId&&s.id!==key&&s.status!=='cancelled'&&s.status!=='completed'&&Date.parse(d.startAt)<Date.parse(s.endAt)&&Date.parse(d.endAt)>Date.parse(s.startAt)).first();if(conflicts)throw Error('Ca làm bị trùng thời gian với ca khác của nhân viên.');const t=now(),v:WorkShift={id:old?.id??id(),salonId:a.salonId,...d,createdAt:old?.createdAt??t,updatedAt:t,revision:(old?.revision??0)+1,createdBy:old?.createdBy??a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.workShifts,salonDb.auditEvents,async()=>{await salonDb.workShifts.put(v);await salonDb.auditEvents.add(audit(a,'shift',v.id,old?'updated':'created',old?'Cập nhật ca làm':'Tạo ca làm'))});return v}
 export async function listCommissionPolicies(a:ActorContext){assertActor(a);return salonDb.commissionPolicies.where('salonId').equals(a.salonId).sortBy('effectiveFrom')}
-export async function saveCommissionPolicy(a:ActorContext,input:CommissionPolicyInput,key?:string){assertActor(a);const d=commissionPolicyInputSchema.parse(input),old=key?await salonDb.commissionPolicies.get(key):undefined;if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy chính sách hoa hồng.');if(d.employeeId){const e=await salonDb.employees.get(d.employeeId);if(!e||e.salonId!==a.salonId)throw Error('Nhân viên không thuộc salon.')}if(d.serviceId){const s=await salonDb.services.get(d.serviceId);if(!s||s.salonId!==a.salonId)throw Error('Dịch vụ không thuộc salon.')}const t=now(),v:CommissionPolicy={id:old?.id??id(),salonId:a.salonId,...d,employeeId:d.employeeId??null,serviceId:d.serviceId??null,effectiveTo:d.effectiveTo??null,createdAt:old?.createdAt??t,updatedAt:t,revision:(old?.revision??0)+1,createdBy:old?.createdBy??a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.commissionPolicies,salonDb.auditEvents,async()=>{await salonDb.commissionPolicies.put(v);await salonDb.auditEvents.add(audit(a,'commission',v.id,old?'updated':'created',old?'Cập nhật chính sách hoa hồng':'Tạo chính sách hoa hồng'))});return v}
+export async function saveCommissionPolicy(a:ActorContext,input:CommissionPolicyInput,key?:string){
+ assertActor(a)
+ const d=commissionPolicyInputSchema.parse(input),old=key?await salonDb.commissionPolicies.get(key):undefined
+ if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy chính sách hoa hồng.')
+ if(d.employeeId){const e=await salonDb.employees.get(d.employeeId);if(!e||e.salonId!==a.salonId)throw Error('Nhân viên không thuộc salon.')}
+ if(d.serviceId){const service=await salonDb.services.get(d.serviceId);if(!service||service.salonId!==a.salonId)throw Error('Dịch vụ không thuộc salon.')}
+ const t=now()
+ let result:CommissionPolicy|undefined
+ await salonDb.transaction('rw',salonDb.commissionPolicies,salonDb.auditEvents,async()=>{
+  if(old&&!d.active){
+   if(!old.active)throw Error('Chính sách hoa hồng này đã ngừng hiệu lực.')
+   const closeAt=d.effectiveTo??t
+   if(Date.parse(closeAt)<=Date.parse(old.effectiveFrom))throw Error('Ngày kết thúc phải sau ngày bắt đầu chính sách.')
+   result={...old,effectiveTo:closeAt,active:false,updatedAt:t,revision:old.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.commissionPolicies.put(result)
+   await salonDb.auditEvents.add(audit(a,'commission',old.id,'updated','Đóng phiên bản chính sách hoa hồng'))
+   return
+  }
+  const activeRows=await salonDb.commissionPolicies.where('salonId').equals(a.salonId)
+   .filter(row=>row.active&&!row.effectiveTo&&row.employeeId===(d.employeeId??null)&&row.serviceId===(d.serviceId??null)&&row.id!==old?.id).toArray()
+  if(activeRows.length>1)throw Error('Có nhiều phiên bản hoa hồng đang mở cho cùng phạm vi. Cần rà soát lịch sử trước khi sửa.')
+  const previous=old?.active?old:activeRows[0]
+  if(previous){
+   if(Date.parse(d.effectiveFrom)<=Date.parse(previous.effectiveFrom))throw Error('Phiên bản mới phải có ngày hiệu lực sau phiên bản đang áp dụng.')
+   const closed:CommissionPolicy={...previous,effectiveTo:d.effectiveFrom,active:false,updatedAt:t,revision:previous.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.commissionPolicies.put(closed)
+   await salonDb.auditEvents.add(audit(a,'commission',closed.id,'updated','Đóng phiên bản hoa hồng cũ đến '+d.effectiveFrom))
+  }
+  const value:CommissionPolicy={id:id(),salonId:a.salonId,...d,employeeId:d.employeeId??null,serviceId:d.serviceId??null,effectiveTo:d.effectiveTo??null,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
+  await salonDb.commissionPolicies.add(value)
+  await salonDb.auditEvents.add(audit(a,'commission',value.id,'created','Tạo phiên bản chính sách hoa hồng mới'))
+  result=value
+ })
+ if(!result)throw Error('Không lưu được chính sách hoa hồng.')
+ return result
+}
 export async function listProducts(a:ActorContext){assertActor(a);return salonDb.products.where('salonId').equals(a.salonId).sortBy('name')}
 export async function saveProduct(a:ActorContext,input:ProductInput,key?:string){assertActor(a);const d=productInputSchema.parse(input),old=key?await salonDb.products.get(key):undefined;if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy sản phẩm.');const sku=d.sku||null;if(sku){const duplicate=await salonDb.products.where('salonId').equals(a.salonId).filter(p=>p.sku===sku&&p.id!==key).first();if(duplicate)throw Error('Mã SKU đã tồn tại trong salon.')}const t=now(),v:Product={id:old?.id??id(),salonId:a.salonId,...d,salePriceVnd:d.salePriceVnd,customFields:d.customFields,sku,createdAt:old?.createdAt??t,updatedAt:t,revision:(old?.revision??0)+1,createdBy:old?.createdBy??a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.products,salonDb.auditEvents,async()=>{await salonDb.products.put(v);await salonDb.auditEvents.add(audit(a,'product',v.id,old?'updated':'created',old?'Cập nhật sản phẩm':'Tạo sản phẩm'))});return v}
 
@@ -83,7 +118,40 @@ export async function recordMaterialConsumption(a:ActorContext,productId:string,
 }
 
 export async function listTaxPolicies(a:ActorContext){assertActor(a);return salonDb.taxPolicies.where('salonId').equals(a.salonId).sortBy('effectiveFrom')}
-export async function saveTaxPolicy(a:ActorContext,input:TaxPolicyInput,key?:string){assertActor(a);const d=taxPolicyInputSchema.parse(input),old=key?await salonDb.taxPolicies.get(key):undefined;if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy chính sách thuế.');const t=now(),v:TaxPolicy={id:old?.id??id(),salonId:a.salonId,...d,effectiveTo:d.effectiveTo??null,createdAt:old?.createdAt??t,updatedAt:t,revision:(old?.revision??0)+1,createdBy:old?.createdBy??a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.taxPolicies,salonDb.auditEvents,async()=>{await salonDb.taxPolicies.put(v);await salonDb.auditEvents.add(audit(a,'tax_policy',v.id,old?'updated':'created','Lưu chính sách thuế'))});return v}
+export async function saveTaxPolicy(a:ActorContext,input:TaxPolicyInput,key?:string){
+ assertActor(a)
+ const d=taxPolicyInputSchema.parse(input),old=key?await salonDb.taxPolicies.get(key):undefined
+ if(old&&old.salonId!==a.salonId)throw Error('Không tìm thấy chính sách thuế.')
+ const t=now()
+ let result:TaxPolicy|undefined
+ await salonDb.transaction('rw',salonDb.taxPolicies,salonDb.auditEvents,async()=>{
+  if(old&&!d.active){
+   if(!old.active)throw Error('Chính sách thuế này đã ngừng hiệu lực.')
+   const closeAt=d.effectiveTo??t
+   if(Date.parse(closeAt)<=Date.parse(old.effectiveFrom))throw Error('Ngày kết thúc phải sau ngày bắt đầu chính sách thuế.')
+   result={...old,effectiveTo:closeAt,active:false,updatedAt:t,revision:old.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.taxPolicies.put(result)
+   await salonDb.auditEvents.add(audit(a,'tax_policy',old.id,'updated','Đóng phiên bản chính sách thuế'))
+   return
+  }
+  const activeRows=await salonDb.taxPolicies.where('salonId').equals(a.salonId)
+   .filter(row=>row.active&&!row.effectiveTo&&row.id!==old?.id).toArray()
+  if(activeRows.length>1)throw Error('Có nhiều phiên bản thuế đang mở. Cần rà soát lịch sử trước khi sửa.')
+  const previous=old?.active?old:activeRows[0]
+  if(previous){
+   if(Date.parse(d.effectiveFrom)<=Date.parse(previous.effectiveFrom))throw Error('Phiên bản thuế mới phải có ngày hiệu lực sau phiên bản đang áp dụng.')
+   const closed:TaxPolicy={...previous,effectiveTo:d.effectiveFrom,active:false,updatedAt:t,revision:previous.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.taxPolicies.put(closed)
+   await salonDb.auditEvents.add(audit(a,'tax_policy',closed.id,'updated','Đóng phiên bản thuế cũ đến '+d.effectiveFrom))
+  }
+  const value:TaxPolicy={id:id(),salonId:a.salonId,...d,effectiveTo:d.effectiveTo??null,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
+  await salonDb.taxPolicies.add(value)
+  await salonDb.auditEvents.add(audit(a,'tax_policy',value.id,'created','Tạo phiên bản chính sách thuế mới'))
+  result=value
+ })
+ if(!result)throw Error('Không lưu được chính sách thuế.')
+ return result
+}
 export async function listInvoices(a:ActorContext){assertActor(a);return salonDb.invoices.where('salonId').equals(a.salonId).sortBy('issuedAt')}
 export async function createInvoice(a:ActorContext,input:InvoiceInput){
  assertActor(a)
