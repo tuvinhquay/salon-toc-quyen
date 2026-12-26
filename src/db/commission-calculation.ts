@@ -38,7 +38,7 @@ export function calculateInvoiceCommission(
     if (line.lineType !== 'service' || !line.employeeId || collectionRatio <= 0) return []
     const eligible = policies
       .filter((policy) =>
-        policy.active &&
+        (policy.active || Boolean(policy.effectiveTo)) &&
         (!policy.employeeId || policy.employeeId === line.employeeId) &&
         (!policy.serviceId || policy.serviceId === line.referenceId) &&
         Date.parse(policy.effectiveFrom) <= Date.parse(invoice.issuedAt) &&
