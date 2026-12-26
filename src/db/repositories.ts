@@ -43,9 +43,10 @@ export async function saveCommissionPolicy(a:ActorContext,input:CommissionPolicy
   }
   const activeRows=await salonDb.commissionPolicies.where('salonId').equals(a.salonId)
    .filter(row=>row.active&&!row.effectiveTo&&row.employeeId===(d.employeeId??null)&&row.serviceId===(d.serviceId??null)&&row.id!==old?.id).toArray()
-  if(activeRows.length>1)throw Error('Có nhiều phiên bản hoa hồng đang mở cho cùng phạm vi. Cần rà soát lịch sử trước khi sửa.')
-  const previous=old?.active?old:activeRows[0]
-  if(previous){
+  const sameScopeOld=Boolean(old?.active&&old.employeeId===(d.employeeId??null)&&old.serviceId===(d.serviceId??null))
+  if(activeRows.length>(sameScopeOld?0:1))throw Error('Có nhiều phiên bản hoa hồng đang mở cho cùng phạm vi. Cần rà soát lịch sử trước khi sửa.')
+  const toClose=[...(old?.active?[old]:[]),...activeRows]
+  for(const previous of toClose){
    if(Date.parse(d.effectiveFrom)<=Date.parse(previous.effectiveFrom))throw Error('Phiên bản mới phải có ngày hiệu lực sau phiên bản đang áp dụng.')
    const closed:CommissionPolicy={...previous,effectiveTo:d.effectiveFrom,active:false,updatedAt:t,revision:previous.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
    await salonDb.commissionPolicies.put(closed)
@@ -136,9 +137,9 @@ export async function saveTaxPolicy(a:ActorContext,input:TaxPolicyInput,key?:str
   }
   const activeRows=await salonDb.taxPolicies.where('salonId').equals(a.salonId)
    .filter(row=>row.active&&!row.effectiveTo&&row.id!==old?.id).toArray()
-  if(activeRows.length>1)throw Error('Có nhiều phiên bản thuế đang mở. Cần rà soát lịch sử trước khi sửa.')
-  const previous=old?.active?old:activeRows[0]
-  if(previous){
+  if(activeRows.length>(old?.active?0:1))throw Error('Có nhiều phiên bản thuế đang mở. Cần rà soát lịch sử trước khi sửa.')
+  const toClose=[...(old?.active?[old]:[]),...activeRows]
+  for(const previous of toClose){
    if(Date.parse(d.effectiveFrom)<=Date.parse(previous.effectiveFrom))throw Error('Phiên bản thuế mới phải có ngày hiệu lực sau phiên bản đang áp dụng.')
    const closed:TaxPolicy={...previous,effectiveTo:d.effectiveFrom,active:false,updatedAt:t,revision:previous.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
    await salonDb.taxPolicies.put(closed)
