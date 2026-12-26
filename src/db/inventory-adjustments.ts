@@ -1,5 +1,5 @@
 import { salonDb } from './database'
-import type { ActorContext, InventoryLot, Product, StockMovement } from './types'
+import type { ActorContext, InventoryLot, StockMovement } from './types'
 
 const makeId = () => crypto.randomUUID()
 const timestamp = () => new Date().toISOString()
