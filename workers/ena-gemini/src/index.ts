@@ -3,6 +3,8 @@ export interface Env {
   GEMINI_MODEL?: string
   ALLOWED_ORIGINS?: string
   GEMINI_API_KEY: string
+  GEMINI_RELAY_URL?: string
+  GEMINI_RELAY_SECRET?: string
 }
 
 type FirebaseClaims = { aud?: string; iss?: string; sub?: string; exp?: number }
@@ -138,6 +140,33 @@ async function handleGemini(request: Request, env: Env): Promise<Response> {
     return json({ error: 'GEMINI_INVALID_PROMPT' }, 400)
   }
 
+  if (env.GEMINI_RELAY_URL && env.GEMINI_RELAY_SECRET) {
+    let relayResponse: Response
+    try {
+      const relayUrl = new URL('/api/gemini', env.GEMINI_RELAY_URL)
+      if (relayUrl.protocol !== 'https:') return json({ error: 'GEMINI_RELAY_HTTPS_REQUIRED' }, 503)
+      relayResponse = await fetch(relayUrl.toString(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-ENA-Relay-Secret': env.GEMINI_RELAY_SECRET,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      })
+    } catch {
+      return json({ error: 'GEMINI_RELAY_UNAVAILABLE' }, 502)
+    }
+    const relayPayload = await relayResponse.json().catch(() => null) as { text?: string; error?: string } | null
+    if (!relayResponse.ok) {
+      return json({ error: relayPayload?.error || 'GEMINI_RELAY_UPSTREAM_ERROR' }, relayResponse.status)
+    }
+    if (typeof relayPayload?.text !== 'string' || !relayPayload.text.trim()) {
+      return json({ error: 'GEMINI_RELAY_EMPTY_RESPONSE' }, 502)
+    }
+    return json({ text: relayPayload.text })
+  }
+
   const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
   const temperature = typeof body.temperature === 'number' ? Math.max(0, Math.min(1, body.temperature)) : 0.4
   const maxOutputTokens = typeof body.maxOutputTokens === 'number'
@@ -221,7 +250,7 @@ export default {
       return json({ iso: now.toISOString(), epochMs: now.getTime(), timeZone: 'UTC' }, 200, headers)
     }
     if (url.pathname === '/api/gemini/status' && request.method === 'GET') {
-      return json({ configured: Boolean(env.GEMINI_API_KEY), model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', provider: 'Cloudflare Worker' }, 200, headers)
+      return json({ configured: Boolean(env.GEMINI_API_KEY), model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', provider: env.GEMINI_RELAY_URL && env.GEMINI_RELAY_SECRET ? 'Cloudflare Worker + Regional Relay' : 'Cloudflare Worker' }, 200, headers)
     }
     if (url.pathname !== '/api/gemini') return json({ error: 'NOT_FOUND' }, 404, headers)
     if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, headers)
