@@ -442,7 +442,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const matches = policies.filter(row => row.active && row.employeeId === (employee?.id ?? null) && row.serviceId === (service?.id ?? null))
     if (matches.length !== 1) return null
     const policy = matches[0]
-    const input: CommissionPolicyInput = { employeeId: policy.employeeId, serviceId: policy.serviceId, mode: policy.mode, value: policy.value, effectiveFrom: policy.effectiveFrom, effectiveTo: policy.effectiveTo, active: false }
+    const input: CommissionPolicyInput = { employeeId: policy.employeeId, serviceId: policy.serviceId, mode: policy.mode, value: policy.value, commissionBasis: policy.commissionBasis ?? 'service_net_ex_tax', effectiveFrom: policy.effectiveFrom, effectiveTo: policy.effectiveTo, active: false }
     const target = [employee ? 'nhân viên ' + employee.fullName : '', service ? 'dịch vụ ' + service.name : ''].filter(Boolean).join(' · ') || 'toàn salon'
     return { kind: 'commission-policy', key: policy.id, input, preview: 'Ngừng áp dụng chính sách hoa hồng ' + target }
   }
@@ -460,11 +460,12 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const serviceMatches = serviceMatch ? services.filter(row => row.active && normalize(row.name) === normalize(serviceMatch[1])) : []
     if ((employeeMatch && employeeMatches.length !== 1) || (serviceMatch && serviceMatches.length !== 1)) return null
     const mode = percentMatch ? 'percent' : fixedMatch ? 'fixed_vnd' : null
+    const commissionBasis = /bao gồm thuế|bao gom thue|gồm thuế|gom thue|cả thuế|ca thue|đã gồm thuế|da gom thue/i.test(prompt) ? 'paid_total_inc_tax' : 'service_net_ex_tax'
     const value = percentMatch ? Number(percentMatch[1].replace(',', '.')) : fixedMatch ? Number(fixedMatch[1].replace(/[.,]/g, '')) : NaN
     if (!mode || !Number.isFinite(value) || value < 0 || (mode === 'percent' && value > 100) || (mode === 'fixed_vnd' && !Number.isInteger(value))) return null
     const employee = employeeMatches[0]
     const service = serviceMatches[0]
-    const input: CommissionPolicyInput = { employeeId: employee?.id ?? null, serviceId: service?.id ?? null, mode, value, effectiveFrom: iso(now), effectiveTo: null, active: true }
+    const input: CommissionPolicyInput = { employeeId: employee?.id ?? null, serviceId: service?.id ?? null, mode, value, commissionBasis, effectiveFrom: iso(now), effectiveTo: null, active: true }
     const existing = await listCommissionPolicies(actor)
     const matches = existing.filter(row => row.active && row.employeeId === input.employeeId && row.serviceId === input.serviceId && !row.effectiveTo)
     if (matches.length > 1) return null
