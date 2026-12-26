@@ -31,7 +31,7 @@ export type PaymentMethod='cash'|'bank_transfer'|'card'|'other'
 export type Payment=BaseEntity&{invoiceId:string;cashSessionId:string|null;method:PaymentMethod;amountVnd:number;paidAt:string;reference:string;status:'completed'|'partially_refunded'|'refunded'|'void'}
 export type Refund=BaseEntity&{invoiceId:string;paymentId:string;cashSessionId:string|null;method:PaymentMethod;amountVnd:number;reason:string;refundedAt:string}
 export type CashSession=BaseEntity&{openedAt:string;closedAt:string|null;openingFloatVnd:number;expectedCashVnd:number|null;countedCashVnd:number|null;differenceVnd:number|null;status:'open'|'closed';notes:string}
-export type Expense=BaseEntity&{cashSessionId:string|null;category:string;amountVnd:number;method:PaymentMethod;paidAt:string;notes:string}
+export type Expense=BaseEntity&{cashSessionId:string|null;category:string;amountVnd:number;method:PaymentMethod;paidAt:string;notes:string;status?:'posted'|'void';voidedAt?:string|null}
 export type TaxPolicy=BaseEntity&{name:string;ratePercent:number;inclusive:boolean;effectiveFrom:string;effectiveTo:string|null;active:boolean}
 
 export type DeviceStatus='pending'|'approved'|'revoked'
