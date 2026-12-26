@@ -239,7 +239,8 @@ export async function addPayment(a:ActorContext,input:PaymentInput){
  if(d.method==='cash'){cashSession=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(!cashSession)throw Error('Cần mở ca thu ngân trước khi nhận tiền mặt.')}
  const t=now(),payment:Payment={id:id(),salonId:a.salonId,invoiceId:invoice.id,cashSessionId:cashSession?.id??null,method:d.method,amountVnd:d.amountVnd,paidAt:d.paidAt,reference:d.reference,status:'completed',createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
  const updated:Invoice={...invoice,amountPaidVnd:invoice.amountPaidVnd+d.amountVnd,status:invoice.amountPaidVnd+d.amountVnd>=invoice.totalVnd?'paid':'partially_paid',updatedAt:t,revision:invoice.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
- await salonDb.transaction('rw',[salonDb.invoices,salonDb.payments,salonDb.refunds,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
+ await salonDb.transaction('rw',[salonDb.invoices,salonDb.payments,salonDb.refunds,salonDb.cashSessions,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
+  if(payment.method==='cash'){const session=payment.cashSessionId?await salonDb.cashSessions.get(payment.cashSessionId):undefined;if(!session||session.status!=='open')throw Error('Ca thu ngân vừa đóng. Không thể ghi nhận tiền mặt vào ca đã đóng.')}
   await salonDb.payments.add(payment)
   await salonDb.invoices.put(updated)
   await salonDb.auditEvents.add(audit(a,'payment',payment.id,'paid','Nhận thanh toán '+d.amountVnd+' VND'))
@@ -261,7 +262,8 @@ export async function refundPayment(a:ActorContext,input:RefundInput){
  const newPaid=Math.max(0,invoice.amountPaidVnd-d.amountVnd),totalRefunded=already+d.amountVnd
  const updatedPayment:Payment={...payment,status:totalRefunded>=payment.amountVnd?'refunded':'partially_refunded',updatedAt:t,revision:payment.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
  const updatedInvoice:Invoice={...invoice,amountPaidVnd:newPaid,status:newPaid===0?'refunded':newPaid<invoice.totalVnd?'partially_paid':'paid',updatedAt:t,revision:invoice.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
- await salonDb.transaction('rw',[salonDb.refunds,salonDb.payments,salonDb.invoices,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
+ await salonDb.transaction('rw',[salonDb.refunds,salonDb.payments,salonDb.invoices,salonDb.cashSessions,salonDb.commissionPayouts,salonDb.commissionPayoutAdjustments,salonDb.auditEvents],async()=>{
+  if(refund.method==='cash'){const session=refund.cashSessionId?await salonDb.cashSessions.get(refund.cashSessionId):undefined;if(!session||session.status!=='open')throw Error('Ca thu ngân vừa đóng. Không thể hoàn tiền mặt vào ca đã đóng.')}
   await salonDb.refunds.add(refund)
   await salonDb.payments.put(updatedPayment)
   await salonDb.invoices.put(updatedInvoice)
@@ -272,8 +274,68 @@ export async function refundPayment(a:ActorContext,input:RefundInput){
 }
 export async function openCashSession(a:ActorContext,input:CashSessionOpenInput){assertActor(a);const d=cashSessionOpenSchema.parse(input),existing=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(existing)throw Error('Đã có ca thu ngân đang mở.');const t=now(),v:CashSession={id:id(),salonId:a.salonId,openedAt:d.openedAt,closedAt:null,openingFloatVnd:d.openingFloatVnd,expectedCashVnd:null,countedCashVnd:null,differenceVnd:null,status:'open',notes:d.notes,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.cashSessions,salonDb.auditEvents,async()=>{await salonDb.cashSessions.add(v);await salonDb.auditEvents.add(audit(a,'cash_session',v.id,'created','Mở ca thu ngân'))});return v}
 export async function listCashSessions(a:ActorContext){assertActor(a);return salonDb.cashSessions.where('salonId').equals(a.salonId).sortBy('openedAt')}
-export async function closeCashSession(a:ActorContext,input:CashSessionCloseInput){assertActor(a);const d=cashSessionCloseSchema.parse(input),session=await salonDb.cashSessions.get(d.cashSessionId);if(!session||session.salonId!==a.salonId||session.status!=='open')throw Error('Ca thu ngân không ở trạng thái mở.');const [payments,refunds,expenses]=await Promise.all([salonDb.payments.where('salonId').equals(a.salonId).filter(p=>p.cashSessionId===session.id&&p.method==='cash').toArray(),salonDb.refunds.where('salonId').equals(a.salonId).filter(r=>r.cashSessionId===session.id&&r.method==='cash').toArray(),salonDb.expenses.where('salonId').equals(a.salonId).filter(e=>e.cashSessionId===session.id&&e.method==='cash'&&e.status!=='void').toArray()]);const expected=session.openingFloatVnd+payments.reduce((n,p)=>n+p.amountVnd,0)-refunds.reduce((n,r)=>n+r.amountVnd,0)-expenses.reduce((n,e)=>n+e.amountVnd,0),t=now(),updated:CashSession={...session,closedAt:d.closedAt,expectedCashVnd:expected,countedCashVnd:d.countedCashVnd,differenceVnd:d.countedCashVnd-expected,status:'closed',notes:d.notes||session.notes,updatedAt:t,revision:session.revision+1,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.cashSessions,salonDb.auditEvents,async()=>{await salonDb.cashSessions.put(updated);await salonDb.auditEvents.add(audit(a,'cash_session',session.id,'closed','Đóng ca thu ngân'))});return updated}
-export async function createExpense(a:ActorContext,input:ExpenseInput){assertActor(a);const d=expenseInputSchema.parse(input);let session:CashSession|undefined;if(d.method==='cash'){session=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(!session)throw Error('Cần mở ca thu ngân trước khi ghi chi tiền mặt.')}const t=now(),v:Expense={id:id(),salonId:a.salonId,cashSessionId:session?.id??null,category:d.category,amountVnd:d.amountVnd,method:d.method,paidAt:d.paidAt,notes:d.notes,status:'posted',voidedAt:null,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.expenses,salonDb.auditEvents,async()=>{await salonDb.expenses.add(v);await salonDb.auditEvents.add(audit(a,'expense',v.id,'created','Ghi chi phí '+d.category))});return v}
+export async function closeCashSession(a:ActorContext,input:CashSessionCloseInput){
+ assertActor(a)
+ const d=cashSessionCloseSchema.parse(input)
+ let updated:CashSession|undefined
+ await salonDb.transaction('rw',[salonDb.cashSessions,salonDb.payments,salonDb.refunds,salonDb.expenses,salonDb.auditEvents],async()=>{
+  const session=await salonDb.cashSessions.get(d.cashSessionId)
+  if(!session||session.salonId!==a.salonId||session.status!=='open')throw Error('Ca thu ngân không ở trạng thái mở.')
+  const [payments,refunds,expenses]=await Promise.all([
+   salonDb.payments.where('salonId').equals(a.salonId).filter(p=>p.cashSessionId===session.id&&p.method==='cash'&&p.status!=='void').toArray(),
+   salonDb.refunds.where('salonId').equals(a.salonId).filter(r=>r.cashSessionId===session.id&&r.method==='cash').toArray(),
+   salonDb.expenses.where('salonId').equals(a.salonId).filter(e=>e.cashSessionId===session.id&&e.method==='cash'&&e.status!=='void').toArray(),
+  ])
+  const expected=session.openingFloatVnd+payments.reduce((n,p)=>n+p.amountVnd,0)-refunds.reduce((n,r)=>n+r.amountVnd,0)-expenses.reduce((n,e)=>n+e.amountVnd,0)
+  const t=now()
+  updated={...session,closedAt:d.closedAt,expectedCashVnd:expected,countedCashVnd:d.countedCashVnd,differenceVnd:d.countedCashVnd-expected,status:'closed',notes:d.notes||session.notes,updatedAt:t,revision:session.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+  await salonDb.cashSessions.put(updated)
+  await salonDb.auditEvents.add(audit(a,'cash_session',session.id,'closed','Đóng ca thu ngân'))
+ })
+ if(!updated)throw Error('Không đóng được ca thu ngân.')
+ return updated
+}
+export async function createExpense(a:ActorContext,input:ExpenseInput){
+ assertActor(a)
+ const d=expenseInputSchema.parse(input)
+ let session:CashSession|undefined
+ if(d.method==='cash'){session=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(!session)throw Error('Cần mở ca thu ngân trước khi ghi chi tiền mặt.')}
+ const t=now(),v:Expense={id:id(),salonId:a.salonId,cashSessionId:session?.id??null,category:d.category,amountVnd:d.amountVnd,method:d.method,paidAt:d.paidAt,notes:d.notes,status:'posted',voidedAt:null,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
+ await salonDb.transaction('rw',[salonDb.expenses,salonDb.cashSessions,salonDb.auditEvents],async()=>{
+  if(v.method==='cash'){const current=v.cashSessionId?await salonDb.cashSessions.get(v.cashSessionId):undefined;if(!current||current.status!=='open')throw Error('Ca thu ngân vừa đóng. Không thể ghi khoản chi tiền mặt vào ca đã đóng.')}
+  await salonDb.expenses.add(v)
+  await salonDb.auditEvents.add(audit(a,'expense',v.id,'created','Ghi chi phí '+d.category))
+ })
+ return v
+}
+export async function listExpenses(a:ActorContext){assertActor(a);return salonDb.expenses.where('salonId').equals(a.salonId).sortBy('paidAt')}
+export async function voidExpense(a:ActorContext,key:string,reason:string){
+ assertActor(a)
+ const old=await salonDb.expenses.get(key)
+ if(!old||old.salonId!==a.salonId||old.status==='void')throw Error('Không tìm thấy khoản chi còn hiệu lực.')
+ const safeReason=reason.trim().slice(0,500)
+ if(safeReason.length<3)throw Error('Cần ghi rõ lý do hủy khoản chi.')
+ const t=now()
+ let updated:Expense|undefined
+ await salonDb.transaction('rw',[salonDb.expenses,salonDb.cashSessions,salonDb.auditEvents],async()=>{
+  const current=await salonDb.expenses.get(key)
+  if(!current||current.salonId!==a.salonId||current.status==='void')throw Error('Khoản chi vừa được cập nhật. Vui lòng tải lại.')
+  updated={...current,status:'void',voidedAt:t,notes:(current.notes+' · Đã hủy: '+safeReason).slice(0,2000),updatedAt:t,revision:current.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
+  await salonDb.expenses.put(updated)
+  if(current.method==='cash'&&current.cashSessionId){
+   const session=await salonDb.cashSessions.get(current.cashSessionId)
+   if(session?.salonId===a.salonId&&session.status==='closed'&&session.expectedCashVnd!==null&&session.countedCashVnd!==null){
+    const expected=session.expectedCashVnd+current.amountVnd
+    await salonDb.cashSessions.put({...session,expectedCashVnd:expected,differenceVnd:session.countedCashVnd-expected,updatedAt:t,revision:session.revision+1,updatedBy:a.actorId,deviceId:a.deviceId})
+    await salonDb.auditEvents.add(audit(a,'cash_session',session.id,'updated','Điều chỉnh đối soát do hủy khoản chi đã ghi nhận'))
+   }
+  }
+  await salonDb.auditEvents.add(audit(a,'expense',key,'archived','Hủy khoản chi '+current.category+' · '+safeReason))
+ })
+ const verified=await salonDb.expenses.get(key)
+ if(!verified||verified.status!=='void')throw Error('Chưa xác minh được trạng thái hủy khoản chi.')
+ return updated??verified
+}
 export async function getSalesReport(a:ActorContext,startAt:string,endAt:string){
  assertActor(a)
  if(Date.parse(endAt)<=Date.parse(startAt))throw Error('Khoảng báo cáo không hợp lệ.')
