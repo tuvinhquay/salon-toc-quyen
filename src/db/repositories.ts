@@ -1,5 +1,6 @@
 import {salonDb} from './database';
 import { reconcileCommissionPayoutsForInvoice } from './commission-adjustments';
+import { calculateInvoiceCommission } from './commission-calculation';
 import {appointmentInputSchema,customerInputSchema,serviceInputSchema,workflowEventInputSchema,employeeInputSchema,shiftInputSchema,commissionPolicyInputSchema,productInputSchema,supplierInputSchema,purchaseOrderInputSchema,receivePurchaseOrderInputSchema,taxPolicyInputSchema,invoiceInputSchema,paymentInputSchema,refundInputSchema,cashSessionOpenSchema,cashSessionCloseSchema,expenseInputSchema,customerGroupInputSchema,type CustomerGroupInput,type TaxPolicyInput,type InvoiceInput,type PaymentInput,type RefundInput,type CashSessionOpenInput,type CashSessionCloseInput,type ExpenseInput,type AppointmentInput,type CustomerInput,type ServiceInput,type WorkflowEventInput,type EmployeeInput,type ShiftInput,type CommissionPolicyInput,type ProductInput,type SupplierInput,type PurchaseOrderInput,type ReceivePurchaseOrderInput} from './schema';
 import type {ActorContext,Appointment,AppointmentStatus,AuditEvent,Customer,CustomerGroup,Service,WorkflowEvent,Employee,WorkShift,CommissionPolicy,Product,Supplier,PurchaseOrder,InventoryLot,StockMovement,TaxPolicy,Invoice,Payment,Refund,CashSession,Expense,DeviceRecord,ChangeLog,SyncConflict,SyncCursor} from './types';
 const id=()=>crypto.randomUUID(),now=()=>new Date().toISOString();
@@ -160,7 +161,7 @@ export async function createInvoice(a:ActorContext,input:InvoiceInput){
  const existing=await salonDb.invoices.where('salonId').equals(a.salonId).filter(x=>x.invoiceNumber===d.invoiceNumber).first()
  if(existing)throw Error('Số hóa đơn đã tồn tại.')
  if(d.customerId){const customer=await salonDb.customers.get(d.customerId);if(!customer||customer.salonId!==a.salonId||customer.archivedAt)throw Error('Khách hàng không hợp lệ.')}
- const policy=(await salonDb.taxPolicies.where('salonId').equals(a.salonId).filter(p=>p.active&&Date.parse(p.effectiveFrom)<=Date.parse(d.issuedAt)&&(!p.effectiveTo||Date.parse(p.effectiveTo)>Date.parse(d.issuedAt))).sortBy('effectiveFrom')).at(-1)
+ const policy=(await salonDb.taxPolicies.where('salonId').equals(a.salonId).filter(p=>(p.active||Boolean(p.effectiveTo))&&Date.parse(p.effectiveFrom)<=Date.parse(d.issuedAt)&&(!p.effectiveTo||Date.parse(p.effectiveTo)>Date.parse(d.issuedAt))).sortBy('effectiveFrom')).at(-1)
  const rate=policy?.ratePercent??0,inclusive=policy?.inclusive??false
  let subtotal=0,discount=0,tax=0
  const resolved:Invoice['lines']=[]
@@ -241,8 +242,34 @@ export async function openCashSession(a:ActorContext,input:CashSessionOpenInput)
 export async function listCashSessions(a:ActorContext){assertActor(a);return salonDb.cashSessions.where('salonId').equals(a.salonId).sortBy('openedAt')}
 export async function closeCashSession(a:ActorContext,input:CashSessionCloseInput){assertActor(a);const d=cashSessionCloseSchema.parse(input),session=await salonDb.cashSessions.get(d.cashSessionId);if(!session||session.salonId!==a.salonId||session.status!=='open')throw Error('Ca thu ngân không ở trạng thái mở.');const [payments,refunds,expenses]=await Promise.all([salonDb.payments.where('salonId').equals(a.salonId).filter(p=>p.cashSessionId===session.id&&p.method==='cash').toArray(),salonDb.refunds.where('salonId').equals(a.salonId).filter(r=>r.cashSessionId===session.id&&r.method==='cash').toArray(),salonDb.expenses.where('salonId').equals(a.salonId).filter(e=>e.cashSessionId===session.id&&e.method==='cash').toArray()]);const expected=session.openingFloatVnd+payments.reduce((n,p)=>n+p.amountVnd,0)-refunds.reduce((n,r)=>n+r.amountVnd,0)-expenses.reduce((n,e)=>n+e.amountVnd,0),t=now(),updated:CashSession={...session,closedAt:d.closedAt,expectedCashVnd:expected,countedCashVnd:d.countedCashVnd,differenceVnd:d.countedCashVnd-expected,status:'closed',notes:d.notes||session.notes,updatedAt:t,revision:session.revision+1,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.cashSessions,salonDb.auditEvents,async()=>{await salonDb.cashSessions.put(updated);await salonDb.auditEvents.add(audit(a,'cash_session',session.id,'closed','Đóng ca thu ngân'))});return updated}
 export async function createExpense(a:ActorContext,input:ExpenseInput){assertActor(a);const d=expenseInputSchema.parse(input);let session:CashSession|undefined;if(d.method==='cash'){session=await salonDb.cashSessions.where('salonId').equals(a.salonId).filter(s=>s.status==='open').first();if(!session)throw Error('Cần mở ca thu ngân trước khi ghi chi tiền mặt.')}const t=now(),v:Expense={id:id(),salonId:a.salonId,cashSessionId:session?.id??null,category:d.category,amountVnd:d.amountVnd,method:d.method,paidAt:d.paidAt,notes:d.notes,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId};await salonDb.transaction('rw',salonDb.expenses,salonDb.auditEvents,async()=>{await salonDb.expenses.add(v);await salonDb.auditEvents.add(audit(a,'expense',v.id,'created','Ghi chi phí '+d.category))});return v}
-export async function getSalesReport(a:ActorContext,startAt:string,endAt:string){assertActor(a);if(Date.parse(endAt)<=Date.parse(startAt))throw Error('Khoảng báo cáo không hợp lệ.');const [invoices,payments,refunds,expenses,movements,policies]=await Promise.all([salonDb.invoices.where('salonId').equals(a.salonId).filter(x=>x.issuedAt>=startAt&&x.issuedAt<endAt&&x.status!=='void').toArray(),salonDb.payments.where('salonId').equals(a.salonId).filter(x=>x.paidAt>=startAt&&x.paidAt<endAt&&x.status!=='void').toArray(),salonDb.refunds.where('salonId').equals(a.salonId).filter(x=>x.refundedAt>=startAt&&x.refundedAt<endAt).toArray(),salonDb.expenses.where('salonId').equals(a.salonId).filter(x=>x.paidAt>=startAt&&x.paidAt<endAt).toArray(),salonDb.stockMovements.where('salonId').equals(a.salonId).filter(x=>x.occurredAt>=startAt&&x.occurredAt<endAt&&x.direction==='out').toArray(),salonDb.commissionPolicies.where('salonId').equals(a.salonId).toArray()]);const invoiceIds=new Set(invoices.map(x=>x.id));const linked=movements.filter(x=>x.sourceId&&invoiceIds.has(x.sourceId));const retailProductCostVnd=linked.filter(x=>x.movementType==='retail_sale').reduce((n,x)=>n+x.quantity*x.unitCostVnd,0);const serviceConsumablesCostVnd=movements.filter(x=>x.movementType==='service_consumption'&&(!x.sourceId||invoiceIds.has(x.sourceId))).reduce((n,x)=>n+x.quantity*x.unitCostVnd,0);let estimatedCommissionVnd=0;for(const invoice of invoices){for(const line of invoice.lines){if(line.lineType!=='service'||!line.employeeId)continue;const matches=policies.filter(p=>p.active&&(!p.employeeId||p.employeeId===line.employeeId)&&(!p.serviceId||p.serviceId===line.referenceId)&&Date.parse(p.effectiveFrom)<=Date.parse(invoice.issuedAt)&&(!p.effectiveTo||Date.parse(p.effectiveTo)>Date.parse(invoice.issuedAt)));matches.sort((x,y)=>((Number(Boolean(y.employeeId))+Number(Boolean(y.serviceId)))-(Number(Boolean(x.employeeId))+Number(Boolean(x.serviceId))))||Date.parse(y.effectiveFrom)-Date.parse(x.effectiveFrom));const policy=matches[0];if(!policy)continue;const commissionBase=Math.max(0,Math.round(line.quantity*line.unitPriceVnd-line.discountVnd));estimatedCommissionVnd+=policy.mode==='percent'?Math.round(commissionBase*policy.value/100):Math.round(policy.value*line.quantity)}}return{invoiceCount:invoices.length,grossSalesVnd:invoices.reduce((n,x)=>n+x.totalVnd,0),collectedVnd:payments.reduce((n,x)=>n+x.amountVnd,0),refundedVnd:refunds.reduce((n,x)=>n+x.amountVnd,0),expensesVnd:expenses.reduce((n,x)=>n+x.amountVnd,0),netCollectedVnd:payments.reduce((n,x)=>n+x.amountVnd,0)-refunds.reduce((n,x)=>n+x.amountVnd,0)-expenses.reduce((n,x)=>n+x.amountVnd,0),retailProductCostVnd,serviceConsumablesCostVnd,estimatedCommissionVnd,taxAssessedVnd:invoices.reduce((n,x)=>n+x.taxVnd,0)}}
-
+export async function getSalesReport(a:ActorContext,startAt:string,endAt:string){
+ assertActor(a)
+ if(Date.parse(endAt)<=Date.parse(startAt))throw Error('Khoảng báo cáo không hợp lệ.')
+ const [invoices,payments,refunds,allPayments,allRefunds,expenses,movements,policies]=await Promise.all([
+  salonDb.invoices.where('salonId').equals(a.salonId).filter(x=>x.issuedAt>=startAt&&x.issuedAt<endAt&&x.status!=='void').toArray(),
+  salonDb.payments.where('salonId').equals(a.salonId).filter(x=>x.paidAt>=startAt&&x.paidAt<endAt&&x.status!=='void').toArray(),
+  salonDb.refunds.where('salonId').equals(a.salonId).filter(x=>x.refundedAt>=startAt&&x.refundedAt<endAt).toArray(),
+  salonDb.payments.where('salonId').equals(a.salonId).toArray(),
+  salonDb.refunds.where('salonId').equals(a.salonId).toArray(),
+  salonDb.expenses.where('salonId').equals(a.salonId).filter(x=>x.paidAt>=startAt&&x.paidAt<endAt).toArray(),
+  salonDb.stockMovements.where('salonId').equals(a.salonId).filter(x=>x.occurredAt>=startAt&&x.occurredAt<endAt&&x.direction==='out').toArray(),
+  salonDb.commissionPolicies.where('salonId').equals(a.salonId).toArray(),
+ ])
+ const invoiceIds=new Set(invoices.map(x=>x.id))
+ const linked=movements.filter(x=>x.sourceId&&invoiceIds.has(x.sourceId))
+ const retailProductCostVnd=linked.filter(x=>x.movementType==='retail_sale').reduce((n,x)=>n+x.quantity*x.unitCostVnd,0)
+ const serviceConsumablesCostVnd=movements.filter(x=>x.movementType==='service_consumption'&&(!x.sourceId||invoiceIds.has(x.sourceId))).reduce((n,x)=>n+x.quantity*x.unitCostVnd,0)
+ const estimatedCommissionVnd=invoices.reduce((total,invoice)=>total+calculateInvoiceCommission(invoice,allPayments,allRefunds,policies).reduce((sum,line)=>sum+line.commissionVnd,0),0)
+ const collectedVnd=payments.reduce((n,x)=>n+x.amountVnd,0)
+ const refundedVnd=refunds.reduce((n,x)=>n+x.amountVnd,0)
+ const expensesVnd=expenses.reduce((n,x)=>n+x.amountVnd,0)
+ return{
+  invoiceCount:invoices.length,grossSalesVnd:invoices.reduce((n,x)=>n+x.totalVnd,0),
+  collectedVnd,refundedVnd,expensesVnd,netCollectedVnd:collectedVnd-refundedVnd-expensesVnd,
+  retailProductCostVnd,serviceConsumablesCostVnd,estimatedCommissionVnd,
+  taxAssessedVnd:invoices.reduce((n,x)=>n+x.taxVnd,0),
+ }
+}
 export async function listPayments(a:ActorContext){assertActor(a);return salonDb.payments.where('salonId').equals(a.salonId).sortBy('paidAt')}
 export async function listRefunds(a:ActorContext){assertActor(a);return salonDb.refunds.where('salonId').equals(a.salonId).sortBy('refundedAt')}
 export async function listExpenses(a:ActorContext){assertActor(a);return salonDb.expenses.where('salonId').equals(a.salonId).sortBy('paidAt')}
