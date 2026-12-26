@@ -38,6 +38,10 @@ export async function adjustInventoryToPhysicalCount(
   const at = timestamp()
   const movements: StockMovement[] = []
   await salonDb.transaction('rw', salonDb.inventoryLots, salonDb.stockMovements, salonDb.auditEvents, async () => {
+    const freshLots = await salonDb.inventoryLots.where('[salonId+productId]')
+      .equals([actor.salonId, product.id]).toArray()
+    const freshQuantity = freshLots.reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+    if (freshQuantity !== currentQuantity) throw new Error('Tồn kho vừa thay đổi. Vui lòng tải lại số liệu rồi kiểm kê lại.')
     if (delta > 0) {
       const lotId = makeId()
       const lot: InventoryLot = {
@@ -59,7 +63,7 @@ export async function adjustInventoryToPhysicalCount(
       movements.push(movement)
     } else {
       let remaining = Math.abs(delta)
-      const orderedLots = lots
+      const orderedLots = freshLots
         .filter((lot) => lot.quantityRemaining > 0)
         .sort((a, b) => (a.expiresAt ?? '9999').localeCompare(b.expiresAt ?? '9999') ||
           a.receivedAt.localeCompare(b.receivedAt))
