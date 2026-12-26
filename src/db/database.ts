@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Appointment, AuditEvent, AssistantMemoryRecord, AssistantEpisode, AssistantChatHistory, BackupRecord, CustomerGroup, CashSession, ChangeLog, CommissionPolicy, Customer, DeviceRecord, Employee, Expense, InventoryLot, Invoice, Payment, Product, PurchaseOrder, Refund, Service, StockMovement, Supplier, SyncConflict, SyncCursor, TaxPolicy, WorkShift, WorkflowEvent } from './types'
+import type { CommissionPayout, Appointment, AuditEvent, AssistantMemoryRecord, AssistantEpisode, AssistantChatHistory, BackupRecord, CustomerGroup, CashSession, ChangeLog, CommissionPolicy, Customer, DeviceRecord, Employee, Expense, InventoryLot, Invoice, Payment, Product, PurchaseOrder, Refund, Service, StockMovement, Supplier, SyncConflict, SyncCursor, TaxPolicy, WorkShift, WorkflowEvent } from './types'
 
 export class SalonDatabase extends Dexie {
   customers!: Table<Customer, string>
@@ -11,6 +11,7 @@ export class SalonDatabase extends Dexie {
   employees!: Table<Employee, string>
   workShifts!: Table<WorkShift, string>
   commissionPolicies!: Table<CommissionPolicy, string>
+  commissionPayouts!: Table<CommissionPayout, string>
   products!: Table<Product, string>
   suppliers!: Table<Supplier, string>
   purchaseOrders!: Table<PurchaseOrder, string>
@@ -99,6 +100,11 @@ export class SalonDatabase extends Dexie {
       assistantChatHistory: 'id,salonId,ownerId,role,messageAt,[salonId+ownerId],[salonId+ownerId+messageAt]',
     }
     this.version(9).stores(v9)
+    const v10 = {
+      ...v9,
+      commissionPayouts: 'id,salonId,employeeId,periodStart,periodEnd,paidAt,status,[salonId+employeeId],[salonId+paidAt]',
+    }
+    this.version(10).stores(v10)
   }
 }
 
