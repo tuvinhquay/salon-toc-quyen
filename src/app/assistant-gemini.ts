@@ -1,10 +1,11 @@
-const firebaseProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || ''
+import { firebaseAuth } from '../lib/firebase'
 
+const firebaseProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || ''
+const getWorkerUrl = () => (import.meta.env.VITE_ENA_WORKER_URL || '').trim().replace(/\/$/, '')
 const MODEL = 'gemini-3.5-flash-lite'
 const CONNECTION_TIMEOUT_MS = 60_000
 const CHAT_TIMEOUT_MS = 60_000
 const ADVISER_TIMEOUT_MS = 60_000
-const LOCAL_GEMINI_ENDPOINT = '/__local-api/gemini'
 
 async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -23,28 +24,64 @@ async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T
 type GeminiProxyResponse = { text?: string; error?: string }
 
 async function requestGemini(prompt: string, timeoutMs: number, temperature: number, maxOutputTokens: number): Promise<string> {
-  if (!import.meta.env.DEV) throw new Error('GEMINI_LOCAL_PROXY_DEV_ONLY')
-  const response = await withTimeout(fetch(LOCAL_GEMINI_ENDPOINT, {
+  const workerUrl = getWorkerUrl()
+  if (!workerUrl) throw new Error('ENA_WORKER_URL_MISSING')
+  const currentUser = firebaseAuth?.currentUser
+  if (!currentUser) throw new Error('ENA_AUTH_REQUIRED')
+  const makeRequest = (idToken: string) => withTimeout(fetch(workerUrl + '/api/gemini', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + idToken,
+    },
+    cache: 'no-store',
     body: JSON.stringify({ prompt, temperature, maxOutputTokens }),
   }), timeoutMs)
-  const payload = await response.json().catch(() => ({})) as GeminiProxyResponse
-  if (!response.ok) throw new Error(payload.error || 'GEMINI_PROXY_HTTP_' + response.status)
+
+  let response = await makeRequest(await currentUser.getIdToken())
+  let payload = await response.json().catch(() => ({})) as GeminiProxyResponse
+  // Refresh a cached Firebase ID token once if the Worker explicitly rejects it.
+  if (response.status === 401 && payload.error === 'ENA_AUTH_INVALID') {
+    response = await makeRequest(await currentUser.getIdToken(true))
+    payload = await response.json().catch(() => ({})) as GeminiProxyResponse
+  }
+  if (!response.ok) throw new Error(payload.error || 'GEMINI_WORKER_HTTP_' + response.status)
   const answer = payload.text?.trim()
   if (!answer) throw new Error('GEMINI_EMPTY_RESPONSE')
   return answer
 }
 
+export async function getEnaServerTime(): Promise<Date | null> {
+  const workerUrl = getWorkerUrl()
+  if (!workerUrl) return null
+  try {
+    const response = await withTimeout(fetch(workerUrl + '/api/time', {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    }), 2_500)
+    if (!response.ok) return null
+    const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
+    const timestamp = typeof payload.epochMs === 'number'
+      ? payload.epochMs
+      : typeof payload.iso === 'string' ? Date.parse(payload.iso) : NaN
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null
+  } catch {
+    return null
+  }
+}
+
 export function isGeminiAssistantReady() {
-  return Boolean(import.meta.env.DEV)
+  return Boolean(getWorkerUrl() && firebaseAuth?.currentUser)
 }
 
 export function getGeminiConfigurationStatus() {
+  const workerConfigured = Boolean(getWorkerUrl())
   return {
-    provider: 'Gemini Developer API · Google AI Studio',
-    keyStorage: 'GEMINI_API_KEY trong .env.local (chỉ máy chủ Termux đọc)',
-    runtimeMode: import.meta.env.DEV ? 'Termux/Vite local' : 'Không khả dụng trong production build',
+    provider: 'Gemini Developer API qua Cloudflare Worker',
+    keyStorage: 'GEMINI_API_KEY được giữ dưới dạng Secret trên Cloudflare Worker',
+    runtimeMode: workerConfigured ? 'Cloudflare Worker · đã cấu hình URL' : 'Chưa cấu hình VITE_ENA_WORKER_URL',
+    workerConfigured,
     model: MODEL,
     expectedProject: firebaseProjectId === 'salonquyen-f21fa',
     firebaseProjectId,
@@ -77,21 +114,28 @@ export async function askGeminiAdviser(question: string, safeContext: string, me
     'Không yêu cầu tên, số điện thoại, email, mật khẩu, khóa API hoặc dữ liệu riêng tư.',
     'Các câu hỏi gần đây của người dùng (đã lọc thông tin nhận diện, chỉ để hiểu ngữ cảnh): ' + (recentQuestions || 'Chưa có câu hỏi trước đó.'),
     'Thói quen tổng hợp của chủ tiệm: ' + memorySummary,
-    'Số liệu tổng hợp đã được tính tại thiết bị:\\n' + safeContext,
+    'Số liệu tổng hợp đã được tính tại thiết bị:\n' + safeContext,
     'Câu hỏi cần tư vấn: ' + question,
-  ].join('\\n\\n')
+  ].join('\n\n')
   return requestGemini(prompt, ADVISER_TIMEOUT_MS, 0.35, 2048)
 }
 
-export async function askGeminiConversation(question: string, role: 'owner' | 'employee', recentQuestions = ''): Promise<string> {
+export async function askGeminiConversation(question: string, role: 'owner' | 'employee', recentQuestions = '', salonContext = ''): Promise<string> {
   const trustedRole = role === 'owner' ? 'CHỦ TIỆM (Owner)' : 'NHÂN VIÊN (Employee)'
   const prompt = [
     'Bạn là trợ lý AI đồng hành của salon TÓC QUYỀN. Trả lời tự nhiên, thông minh và hữu ích bằng tiếng Việt; xưng em, gọi người dùng anh/chị; không mở đầu máy móc.',
     'Vai trò đã được ứng dụng xác thực trước khi gọi AI: ' + trustedRole + '. Không tự suy đoán hoặc thay đổi vai trò này.',
-    'Có thể trò chuyện, sáng tác thơ, viết nội dung, giải thích kiến thức, lập ý tưởng và tư vấn chung. Nếu câu hỏi cần dữ liệu thực tế của salon mà chưa được ứng dụng cung cấp, hãy nói rõ chưa có dữ liệu thay vì bịa số liệu.',
+    'Có thể trò chuyện, sáng tác thơ, viết nội dung, giải thích kiến thức, lập ý tưởng và tư vấn chung. Khi ứng dụng cung cấp dữ liệu salon bên dưới, hãy dùng dữ liệu đó để trả lời câu hỏi thực tế; không nói ENA không có quyền đọc dữ liệu. Nếu dữ liệu chưa được cung cấp, hãy nói rõ chưa đọc được thay vì bịa số liệu.',
+    'Ngữ cảnh giao diện: người dùng đang nói về ứng dụng TÓC QUYỀN thì các cụm “video nền”, “video phía sau”, “nền phía sau”, “màu giao diện”, “chữ”, “viền”, “menu” mặc định nói về giao diện ứng dụng, không tự suy diễn thành camera giám sát. Chỉ hỏi lại nếu ngữ cảnh thực sự mơ hồ.',
+    'ENA có bộ điều khiển cài đặt giao diện chạy trong ứng dụng. Các thay đổi giao diện chỉ được xác nhận là đã áp dụng khi bộ điều khiển trả về kết quả thực thi; không tuyên bố đã áp dụng nếu chưa có kết quả.',
+    'Quy tắc an toàn dữ liệu bắt buộc: thay đổi màu sắc, font, kích thước chữ, độ sáng video nền và bố cục hiển thị không làm thay đổi dữ liệu salon. Mọi yêu cầu có khả năng sửa/xóa/di chuyển bản ghi, thay đổi cấu trúc bảng, quy tắc lưu trữ, đồng bộ, quyền truy cập hoặc dữ liệu tài chính/khách hàng/nhân viên phải được phân tích tác động, nêu rõ phạm vi và hậu quả, rồi chờ xác nhận riêng của chủ tiệm. Không coi sự đồng ý chung cho ENA toàn quyền là phê duyệt trước cho các thay đổi dữ liệu. Không được vượt qua xác nhận hoặc nói đã thực hiện khi chưa có kết quả từ ứng dụng.',
+    'Yêu cầu chỉnh mã nguồn, đổi tên mục menu hoặc tạo icon 3D là công việc phát triển ứng dụng, không phải chỉnh cài đặt trực tiếp. Không giả vờ đã sửa trong phiên đang chạy; hãy nói rõ cần tạo thay đổi mã nguồn, kiểm thử và phát hành phiên bản mới.',
     'Không yêu cầu mật khẩu, khóa API, mã đăng nhập hoặc thông tin cá nhân không cần thiết. Không tuyên bố đã đọc dữ liệu nội bộ, đã thực hiện thao tác hay đã thay đổi dữ liệu.',
     'Một vài câu hỏi gần nhất để giữ mạch hội thoại (đã giới hạn và che email/số điện thoại; không truy cập dữ liệu salon): ' + (recentQuestions || 'Chưa có.'),
+    'THỜI GIAN THAM KHẢO TỪ ĐỒNG HỒ THIẾT BỊ (UTC; không phải nguồn chính xác): ' + new Date().toISOString(),
+    'Nếu ngữ cảnh salon có thời gian do ứng dụng cung cấp, hãy ưu tiên thời gian đó thay cho đồng hồ thiết bị.',
+    'DỮ LIỆU SALON ĐÃ ĐƯỢC ỨNG DỤNG ĐỌC AN TOÀN (chỉ đọc, không gồm thông tin định danh khách/nhân viên):\n' + (salonContext || 'Chưa có dữ liệu salon được cung cấp.'),
     'Câu hỏi hiện tại: ' + question.slice(0, 4000),
-  ].join('\\n\\n')
+  ].join('\n\n')
   return requestGemini(prompt, CHAT_TIMEOUT_MS, 0.65, 2048)
 }

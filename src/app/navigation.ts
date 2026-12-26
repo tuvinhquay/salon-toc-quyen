@@ -1,37 +1,30 @@
-import {
-  BookOpen,
-  CalendarDays,
-  ChartNoAxesCombined,
-  Package,
-  ReceiptText,
-  Scissors,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
+import { ChartNoAxesCombined, Package, Scissors, Users, Sparkles, ReceiptText, Settings, CalendarDays, BookOpen, ShieldCheck, type LucideIcon } from 'lucide-react'
 
-export type NavigationItem = {
-  label: string
-  to: string
-  Icon: LucideIcon
-  description: string
-}
+export type NavigationGroup = 'Tổng quan' | 'Quản lý salon' | 'Doanh thu' | 'Trợ lý' | 'Hệ thống'
+export type NavigationItem = { label:string; to:string; Icon:LucideIcon; description:string; group:NavigationGroup }
 
-export const navigation: NavigationItem[] = [
-  { label: 'Tổng quan', to: '/', Icon: ChartNoAxesCombined, description: 'Không gian điều hành và tình trạng thiết lập salon.' },
-  { label: 'Hướng dẫn & giới thiệu', to: '/guide', Icon: BookOpen, description: 'Cách sử dụng các mục trong ứng dụng và hỏi đáp hướng dẫn.' },
-  { label: 'Lịch hẹn', to: '/appointments', Icon: CalendarDays, description: 'Lịch hẹn, khách vãng lai, thời lượng và tiền đặt cọc.' },
-  { label: 'Khách hàng', to: '/customers', Icon: Users, description: 'Hồ sơ khách hàng, lịch sử dịch vụ và sự đồng ý lưu trữ dữ liệu.' },
-  { label: 'Quy trình làm tóc', to: '/workflow', Icon: Scissors, description: 'Các công đoạn dịch vụ, phân công và nhật ký thực hiện.' },
-  { label: 'Nhân viên', to: '/employees', Icon: Users, description: 'Hồ sơ nhân sự, ca làm, vai trò và chính sách hoa hồng.' },
-  { label: 'Dịch vụ', to: '/services', Icon: Scissors, description: 'Danh mục dịch vụ, thời lượng, giá và định mức vật tư.' },
-  { label: 'Kho sản phẩm & vật tư', to: '/inventory', Icon: Package, description: 'Sản phẩm, lô hàng, hạn dùng và biến động tồn kho.' },
-  { label: 'Thu ngân & hóa đơn', to: '/pos', Icon: ReceiptText, description: 'Hóa đơn, thanh toán, tiền cọc, hoàn tiền và đóng ca.' },
-  { label: 'Báo cáo', to: '/reports', Icon: ChartNoAxesCombined, description: 'Báo cáo vận hành và tài chính có thể truy xuất nguồn.' },
-  { label: 'Thiết bị & đồng bộ', to: '/devices', Icon: ShieldCheck, description: 'Thiết bị được duyệt, trạng thái đồng bộ và thu hồi quyền.' },
-  { label: 'Backup & khôi phục', to: '/backup', Icon: ShieldCheck, description: 'Sao lưu mã hóa, kiểm tra toàn vẹn và khôi phục dữ liệu.' },
-  { label: 'Trợ lý AI', to: '/assistant', Icon: Sparkles, description: 'Trợ lý nội bộ học thói quen; Gemini cố vấn khi cần.' },
-  { label: 'Cài đặt', to: '/settings', Icon: Settings, description: 'Thông tin salon, tiền tệ, múi giờ và chính sách vận hành.' },
+/** Keep every legacy route registered; the compact primary menu is exported separately. */
+export const navigation:NavigationItem[]=[
+ {group:'Tổng quan',label:'Tổng quan',to:'/',Icon:ChartNoAxesCombined,description:'Doanh thu, hoạt động và tình hình salon.'},
+ {group:'Hệ thống',label:'Hướng dẫn sử dụng',to:'/guide',Icon:BookOpen,description:'Hướng dẫn thao tác trong ứng dụng.'},
+ {group:'Hệ thống',label:'Lịch hẹn',to:'/appointments',Icon:CalendarDays,description:'Lịch hẹn và khách đặt lịch.'},
+ {group:'Hệ thống',label:'Khách hàng',to:'/customers',Icon:Users,description:'Hồ sơ khách hàng và lịch sử dịch vụ.'},
+ {group:'Quản lý salon',label:'Phân công công đoạn',to:'/workflow',Icon:Scissors,description:'Giao từng công đoạn cho nhân viên và theo dõi tiến độ.'},
+ {group:'Quản lý salon',label:'Nhân viên',to:'/employees',Icon:Users,description:'Danh sách nhân viên đang làm việc.'},
+ {group:'Quản lý salon',label:'Danh mục dịch vụ',to:'/services',Icon:Scissors,description:'Cắt, gội, uốn, nhuộm, phục hồi và các dịch vụ salon.'},
+ {group:'Quản lý salon',label:'Sản phẩm & vật tư',to:'/inventory',Icon:Package,description:'Thêm, sửa, ẩn sản phẩm và theo dõi tồn kho.'},
+ {group:'Doanh thu',label:'Đơn dịch vụ & thu ngân',to:'/pos',Icon:ReceiptText,description:'Lập đơn và ghi nhận thanh toán.'},
+ {group:'Doanh thu',label:'Thống kê doanh thu',to:'/reports',Icon:ChartNoAxesCombined,description:'Báo cáo ngày, tháng, quý, năm và biểu đồ.'},
+ {group:'Hệ thống',label:'Thiết bị',to:'/devices',Icon:ShieldCheck,description:'Thiết bị được duyệt và trạng thái kết nối.'},
+ {group:'Hệ thống',label:'Sao lưu & khôi phục',to:'/backup',Icon:ShieldCheck,description:'Sao lưu mã hóa và khôi phục dữ liệu.'},
+ {group:'Trợ lý',label:'ENA – Trợ lý tiệm',to:'/assistant',Icon:Sparkles,description:'Trợ lý điều hành, tra cứu và hỗ trợ công việc.'},
+ {group:'Hệ thống',label:'Cài đặt',to:'/settings',Icon:Settings,description:'Thông tin salon và tùy chọn vận hành.'},
+]
+export const navigationGroupOrder:NavigationGroup[]=['Tổng quan','Quản lý salon','Doanh thu','Trợ lý','Hệ thống']
+export const navigationGroups=navigationGroupOrder.map(group=>({group,items:navigation.filter(item=>item.group===group)}))
+export const primaryNavigationGroups=[
+ {group:'Tổng quan',items:navigation.filter(item=>item.to==='/')},
+ {group:'Quản lý salon',items:navigation.filter(item=>['/inventory','/services','/workflow','/employees'].includes(item.to))},
+ {group:'Doanh thu',items:navigation.filter(item=>['/pos','/reports'].includes(item.to))},
+ {group:'Trợ lý',items:navigation.filter(item=>item.to==='/assistant')},
 ]

@@ -11,14 +11,17 @@ import { classifyAssistantRoute, sanitizeQuestionForGemini } from './assistant-r
 import { clearAssistantMemory, describeAssistantMemory, learnAssistantHabit, readAssistantMemory } from './assistant-memory'
 import { answerAssistantAbout, answerFromMemories, applyLearnedVocabulary, findMatchingAssistantShortcut, isAssistantGreeting, isMemoryRecallQuestion, parseMemoryInstruction, selectRelevantMemories } from './assistant-brain'
 import { archiveOwnerMemory, listOwnerMemories, saveOwnerMemory } from './assistant-brain-store'
-import { archiveCustomers, createProductWithOpeningStock, listCustomers, listProducts, saveCustomer, saveProduct } from '../db/repositories'
-import { askGeminiAdviser, askGeminiConversation, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
+import { archiveCustomers, createProductWithOpeningStock, listCustomers, listInventoryLots, listProducts, recordAssistantSensitiveReadConsent, recordMaterialConsumption, saveCustomer, saveProduct } from '../db/repositories'
+import { askGeminiAdviser, askGeminiConversation, getEnaServerTime, getGeminiConfigurationStatus, getGeminiErrorDetails, isGeminiAssistantReady, testGeminiConnection } from './assistant-gemini'
 import { makeAssistantLanguageFriendly } from './assistant-language'
-import { isGuideQuestion } from './guide-content'
+import { answerFromGuide, isGuideQuestion } from './guide-content'
 import { verifyEnaOwnerMembership } from './assistant-ena-policy'
 import { answerAssistantRuntimeQuestion } from './assistant-runtime'
-import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseProductCreateCommand } from './assistant-ena-actions'
+import { buildOwnerAssistantContext } from './assistant-context'
+import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
+import { executeEnaSystemControl } from './assistant-system-control'
+import { executeEnaBusinessDraft, parseEnaBusinessDraft, type EnaBusinessDraft } from './assistant-ena-business'
 
 type Message = { id: string; role: 'assistant' | 'user'; content: string; source?: 'local' | 'gemini'; createdAt?: string }
 
@@ -27,6 +30,7 @@ type PendingProductAction =
   | { kind: 'update'; phase: 'confirm'; product: Product; salePriceVnd: number }
   | { kind: 'archive'; phase: 'confirm'; product: Product }
 type PendingCustomerSave = { kind: 'create' | 'update'; input: CustomerInput; customerId?: string }
+type PendingMaterialConsumption = { product: Product; quantity: number; serviceName: string }
 
 const parseMoneyVnd = (raw: string, multiplier = 1) => {
   const digits = raw.replace(/[.,\s]/g, '')
@@ -81,6 +85,8 @@ export function AssistantPage() {
   const [pendingCustomerArchive, setPendingCustomerArchive] = useState<Customer[] | null>(null)
   const [pendingCustomerSave, setPendingCustomerSave] = useState<PendingCustomerSave | null>(null)
   const [pendingProductAction, setPendingProductAction] = useState<PendingProductAction | null>(null)
+  const [pendingMaterialConsumption, setPendingMaterialConsumption] = useState<PendingMaterialConsumption | null>(null)
+  const [pendingBusinessDraft, setPendingBusinessDraft] = useState<EnaBusinessDraft | null>(null)
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('Em đang xử lý yêu cầu…')
   const [error, setError] = useState<string | null>(null)
@@ -88,9 +94,7 @@ export function AssistantPage() {
   const [geminiTestState, setGeminiTestState] = useState<'idle' | 'testing' | 'success' | 'failed'>('idle')
   const [geminiTestMessage, setGeminiTestMessage] = useState<string | null>(null)
   const chatRef = useRef<HTMLDivElement | null>(null)
-  const stickToLatestRef = useRef(true)
   const lastAssistantMessageIdRef = useRef('welcome')
-  const [showLatest, setShowLatest] = useState(false)
   const geminiReady = isGeminiAssistantReady()
   const geminiConfigStatus = getGeminiConfigurationStatus()
 
@@ -140,37 +144,22 @@ export function AssistantPage() {
   useLayoutEffect(() => {
     const node = chatRef.current
     if (!node) return
-    if (stickToLatestRef.current) {
-      node.scrollTop = node.scrollHeight
-      setShowLatest(false)
-    } else {
-      setShowLatest(true)
-    }
+    node.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'auto' })
+    clearEnaUnreadCount()
   }, [messages, busy])
 
   useEffect(() => {
     const latestAssistant = [...messages].reverse().find(message => message.role === 'assistant')
     if (!latestAssistant || latestAssistant.id === lastAssistantMessageIdRef.current) return
     lastAssistantMessageIdRef.current = latestAssistant.id
-    if (!stickToLatestRef.current) incrementEnaUnreadCount()
+    if (document.visibilityState !== 'visible') incrementEnaUnreadCount()
   }, [messages])
 
   function handleChatScroll() {
     const node = chatRef.current
     if (!node) return
     const atLatest = node.scrollHeight - node.clientHeight - node.scrollTop < 72
-    stickToLatestRef.current = atLatest
     if (atLatest) clearEnaUnreadCount()
-    setShowLatest(!atLatest)
-  }
-
-  function goToLatest() {
-    const node = chatRef.current
-    if (!node) return
-    stickToLatestRef.current = true
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
-    clearEnaUnreadCount()
-    setShowLatest(false)
   }
 
   async function refreshLongTermMemories() {
@@ -190,16 +179,68 @@ export function AssistantPage() {
       setError(cause instanceof Error ? cause.message : 'ENA không thể xác minh quyền truy cập.')
       return
     }
+    const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+    const requestsSensitiveRead = !pendingMaterialConsumption && /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoa don|thanh toan|hoan tien|ca thu ngan|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|nha cung cap|don mua hang|nhap hang|chinh sach thue|thue suat|chinh sach hoa hong|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
+    if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, nhà cung cấp, đơn mua hàng, chính sách thuế/hoa hồng, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
+      setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
+      return
+    }
+    if (requestsSensitiveRead) await recordAssistantSensitiveReadConsent(actor, 'owner-approved salon data read')
     setQuestion('')
     setError(null)
     setAdviserNotice(null)
-    stickToLatestRef.current = true
-    setShowLatest(false)
     setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'user', content: prompt }])
     setBusy(true)
     setBusyLabel('Em đang xử lý yêu cầu…')
     try {
       const normalizedPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+      const isExecutionFollowUp = /(lam ngay|thuc hien ngay|cu lam di|dung voi yeu cau|tien hanh di)/.test(normalizedPrompt)
+      const previousAppearanceRequest = isExecutionFollowUp
+        ? [...messages].reverse().find(message => message.role === 'user' && /(giao dien|mau sac|mau chu|do sang|tuong phan|video nen|font|co chu|vien|khung chat|o chat|ena)/.test(message.content.toLocaleLowerCase('vi').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd')))
+        : undefined
+      const systemControlAnswer = executeEnaSystemControl(prompt) ?? (previousAppearanceRequest ? executeEnaSystemControl(previousAppearanceRequest.content) : null)
+      if (systemControlAnswer) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
+        return
+      }
+      if (/(ena|em).{0,45}(doc|xem|ghi|sua|cap nhat).{0,45}(du lieu|thong tin|he thong|salon|tiem)|co the.{0,35}(doc|ghi|sua).{0,30}(du lieu|thong tin|he thong)/.test(normalizedPrompt)) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ có anh. ENA có thể đọc số liệu salon trong phạm vi được ứng dụng hỗ trợ; với dữ liệu nhạy cảm, em sẽ xin phép anh trước từng yêu cầu. ENA cũng có thể tạo và cập nhật một số nghiệp vụ như nhân viên, lịch hẹn, hóa đơn, khoản chi, đơn mua hàng, kiểm kê kho và chính sách thuế/hoa hồng. Trước khi ghi dữ liệu, em phải đưa bản xem trước để anh kiểm tra và xác nhận; sau đó em đọc lại để xác minh. Em cũng có thể tự áp dụng các thay đổi giao diện được hỗ trợ như màu chữ, cỡ chữ, độ tương phản và video nền. Em không tự sửa mã nguồn, Firebase, quyền hệ thống hay cấu hình máy chủ chỉ bằng câu lệnh chat. Anh có thể thử bằng các yêu cầu cụ thể; em sẽ báo rõ thao tác nào được hỗ trợ và thao tác nào chưa.' , source: 'local' }])
+        return
+      }
+      if (pendingBusinessDraft) {
+        if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
+          setPendingBusinessDraft(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã hủy thao tác. Dữ liệu salon không thay đổi.', source: 'local' }])
+          return
+        }
+        if (/^(xac nhan|xac nhan thuc hien|dong y|luu)$/.test(normalizedPrompt.trim())) {
+          try {
+            const result = await executeEnaBusinessDraft(actor, pendingBusinessDraft)
+            setPendingBusinessDraft(null)
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: result, source: 'local' }])
+          } catch (cause) {
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em chưa thể hoàn tất thao tác: ' + (cause instanceof Error ? cause.message : 'Lỗi nghiệp vụ không xác định') + '. Dữ liệu chỉ được xem là hoàn tất khi em xác minh lại thành công.', source: 'local' }])
+          }
+          return
+        }
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ xác nhận thao tác: ' + pendingBusinessDraft.preview + '. Gõ “XÁC NHẬN” để thực hiện hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const businessDraft = await parseEnaBusinessDraft(prompt, actor, await getEnaServerTime() ?? new Date())
+      if (businessDraft) {
+        setPendingBusinessDraft(businessDraft)
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã chuẩn bị bản nháp nghiệp vụ:\n' + businessDraft.preview + '\n\nChưa có dữ liệu nào được ghi. Anh kiểm tra và gõ “XÁC NHẬN” để lưu, hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const requestsBusinessWrite = /(them|tao|dat|xep|ghi nhan|nhan hang|nhap|mo|dong|hoan|huy|xac nhan|hoan thanh|bat dau|khong den|check in|da den|dang lam|ket thuc|vang mat|thiet lap|cap nhat|sua|xoa|ngung|luu tru|lap)/.test(normalizedPrompt)
+        && /(lich hen|nhan vien|ca lam|hoa don|thanh toan|hoan tien|khoan chi|chi phi|thu ngan|chinh sach thue|thue|hoa hong|nha cung cap|don mua hang|nhap hang)/.test(normalizedPrompt)
+      if (requestsBusinessWrite) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em nhận ra đây là yêu cầu thay đổi dữ liệu nghiệp vụ, nhưng hiện chưa đủ thông tin để tạo bản nháp an toàn hoặc thao tác này chưa được hỗ trợ. Anh vui lòng nêu rõ đối tượng, giá trị và thời điểm/phương thức liên quan. Em chưa ghi bất kỳ dữ liệu nào và sẽ không báo đã hoàn tất khi chưa thực hiện, xác minh.', source: 'local' }])
+        return
+      }
+
       const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
       if (runtimeAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])
@@ -303,6 +344,22 @@ export function AssistantPage() {
       }
 
 
+      if (pendingMaterialConsumption) {
+        if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
+          setPendingMaterialConsumption(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã hủy ghi nhận vật tư. Số lượng trong kho không thay đổi.', source: 'local' }])
+          return
+        }
+        if (/^(xac nhan|xac nhan xuat vat tu|dong y|luu)$/.test(normalizedPrompt.trim())) {
+          const saved = await recordMaterialConsumption(actor, pendingMaterialConsumption.product.id, pendingMaterialConsumption.quantity, pendingMaterialConsumption.serviceName)
+          setPendingMaterialConsumption(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã ghi nhận xuất kho vật tư thành công.\n' + saved.product.name + ': ' + saved.quantity + ' ' + saved.product.unit + ' dùng cho ' + pendingMaterialConsumption.serviceName + '.\nTồn còn lại: ' + saved.remainingStock + ' ' + saved.product.unit + '. Lịch sử xuất kho và nhật ký thao tác đã được lưu trên thiết bị này.', source: 'local' }])
+          return
+        }
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ anh xác nhận xuất kho vật tư. Gõ “XÁC NHẬN XUẤT VẬT TƯ” để ghi sổ hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
       if (pendingProductAction) {
         if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
           setPendingProductAction(null)
@@ -356,6 +413,27 @@ export function AssistantPage() {
         return
       }
 
+      const materialWriteIntent = /(ghi nhan|xuat kho|tru kho)/.test(normalizedPrompt)
+        || (/(da dung|su dung|tieu hao)/.test(normalizedPrompt) && /\d/.test(prompt))
+      if (materialWriteIntent && /(vat tu|nguyen lieu|dau goi|thuoc nhuom)/.test(normalizedPrompt)) {
+        const products = await listProducts(actor)
+        const parsed = parseMaterialConsumptionCommand(prompt, products)
+        if (!parsed) {
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em hiểu anh muốn ghi nhận vật tư đã dùng. Để tránh trừ nhầm kho, anh gửi theo mẫu: “Ghi nhận sử dụng 2 chai Dầu gội phục hồi cho dịch vụ gội đầu”. Tên vật tư phải khớp với tên đang có trong kho và cần nêu dịch vụ sử dụng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
+          return
+        }
+        const lots = await listInventoryLots(actor, parsed.product.id)
+        const nowMs = Date.now()
+        const available = lots.filter(lot => lot.status === 'active' && lot.quantityRemaining > 0 && (!lot.expiresAt || Date.parse(lot.expiresAt) >= nowMs)).reduce((total, lot) => total + lot.quantityRemaining, 0)
+        if (available < parsed.quantity) {
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Kho hiện chỉ còn ' + available + ' ' + parsed.product.unit + ' ' + parsed.product.name + ', không đủ để ghi nhận dùng ' + parsed.quantity + ' ' + parsed.product.unit + '. Em chưa trừ kho.', source: 'local' }])
+          return
+        }
+        setPendingMaterialConsumption({ product: parsed.product, quantity: parsed.quantity, serviceName: parsed.serviceName })
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Anh kiểm tra bản ghi xuất kho vật tư trước khi lưu nhé:\nVật tư: ' + parsed.product.name + '\nSố lượng dùng: ' + parsed.quantity + ' ' + parsed.product.unit + '\nDùng cho dịch vụ: ' + parsed.serviceName + '\nTồn hiện tại: ' + available + ' ' + parsed.product.unit + '\nTồn dự kiến sau khi ghi: ' + (available - parsed.quantity) + ' ' + parsed.product.unit + '\n\nĐây là lần xuất kho riêng, không gắn với hóa đơn. Nếu vật tư đã được trừ tự động khi lập hóa đơn dịch vụ thì không ghi thêm lần nữa để tránh trừ trùng.\n\nGõ “XÁC NHẬN XUẤT VẬT TƯ” để lưu hoặc “HỦY” để dừng. Chưa có dữ liệu nào thay đổi.', source: 'local' }])
+        return
+      }
+
       const archiveProductIntent = /(?:^|\s)(?:xoa|luu tru|ngung kinh doanh|an)(?:\s|$)/.test(normalizedPrompt) && /(san pham|mat hang)/.test(normalizedPrompt)
       if (archiveProductIntent) {
         const skuMatch = prompt.match(/(?:mã|sku)\s+([a-z0-9-]+)/i)
@@ -378,24 +456,31 @@ export function AssistantPage() {
         return
       }
 
-      const createProductIntent = /(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang)/.test(normalizedPrompt) && /(?:ma|sku)/.test(normalizedPrompt)
+      const createProductIntent = (/(them|tao|nhap|bo sung)/.test(normalizedPrompt) && /(san pham|mat hang|hang hoa)/.test(normalizedPrompt)) || (/(?:ma|sku)\\s*[:=]?\\s*[a-z0-9-]+/.test(normalizedPrompt) && /gia ban/.test(normalizedPrompt) && /gia von/.test(normalizedPrompt))
       if (createProductIntent) {
-        const parsed = parseProductCreateCommand(prompt)
+        // Khi chủ tiệm giao ENA tự chọn một mặt hàng mẫu, tạo bản nháp thật trong luồng kho
+        // với số liệu được ghi rõ là đề xuất; tuyệt đối chưa ghi tồn kho trước khi xác nhận.
+        const delegatedSample = /(tuy em|tuy ban|em tu chon|tu chon|em muon chon|cai nao cung duoc|lam ngay|tu em quyet|em tu quyet)/.test(normalizedPrompt)
+          && /(mau|vi du|san pham|dau goi|vat tu)/.test(normalizedPrompt)
+        const samplePrompt = delegatedSample
+          ? 'Dầu gội phục hồi cao cấp Tóc Quyền Care giá bán 280k giá vốn 120k số lượng nhập 20'
+          : prompt
+        const parsed = parseProductCreateCommand(samplePrompt)
         if (!parsed) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em nhận ra bạn muốn thêm sản phẩm, nhưng chưa đọc đủ tên, mã SKU hoặc giá bán. Vui lòng viết: “Thêm sản phẩm [tên] mã [SKU] giá [giá]”.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Dạ, em hiểu anh muốn tạo sản phẩm mới trong kho. Anh gửi tên sản phẩm và giá bán (ví dụ: “Dầu gội đầu giá 258k”) nhé. Em sẽ tự chuẩn bị bản nháp; nếu chưa có mã hàng, số lượng nhập hoặc giá vốn, em sẽ hỏi đúng phần còn thiếu. Em chỉ ghi vào kho sau khi anh xem lại và xác nhận.', source: 'local' }])
           return
         }
         const existing = await listProducts(actor)
-        if (existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
+        if (parsed.input.sku && existing.some(product => (product.sku ?? '').toUpperCase() === parsed.input.sku)) {
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Mã SKU ' + parsed.input.sku + ' đã tồn tại. Em không tạo bản trùng; hãy yêu cầu sửa sản phẩm theo mã SKU này.', source: 'local' }])
           return
         }
         setPendingProductAction({ kind: 'create', phase: parsed.quantity && parsed.unitCostVnd !== null ? 'confirm' : 'details', input: parsed.input, quantity: parsed.quantity, unitCostVnd: parsed.unitCostVnd })
         if (!parsed.quantity || parsed.unitCostVnd === null) {
-          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã nhận thông tin sản phẩm:\n' + parsed.input.name + ' · SKU ' + parsed.input.sku + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi tồn kho và tính lợi nhuận chính xác, cần thêm số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa ghi dữ liệu.', source: 'local' }])
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: (delegatedSample ? 'Em đề xuất một mặt hàng mẫu để anh xem trước (các con số bên dưới chỉ là giả định):\n' : 'Em đã nhận thông tin sản phẩm:\n') + parsed.input.name + ' · Giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫.\n\nĐể ghi vào kho chính xác, cần có số lượng nhập ban đầu và giá vốn mỗi đơn vị. Ví dụ: “Số lượng 10, giá vốn 120.000”. Chưa có dữ liệu nào được lưu.', source: 'local' }])
           return
         }
-        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Bạn xác nhận tạo sản phẩm ' + parsed.input.name + ' (SKU ' + parsed.input.sku + '), giá bán ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫, nhập ' + parsed.quantity + ' ' + parsed.input.unit + ' với giá vốn ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫/đơn vị? Gõ “XÁC NHẬN” hoặc “HỦY”.', source: 'local' }])
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: (delegatedSample ? 'Đây là mặt hàng mẫu em tự đề xuất. Các con số đều là giả định, chưa phải số liệu thật của tiệm.\n\n' : '') + 'Anh xem lại thông tin trước khi lưu:\n' + parsed.input.name + '\nGiá bán: ' + parsed.input.salePriceVnd.toLocaleString('vi-VN') + ' ₫\nSố lượng nhập: ' + parsed.quantity + ' ' + parsed.input.unit + '\nGiá vốn mỗi đơn vị: ' + (parsed.unitCostVnd ?? 0).toLocaleString('vi-VN') + ' ₫\n\nGõ “XÁC NHẬN” để lưu vào kho hoặc “HỦY” để bỏ qua.', source: 'local' }])
         return
       }
 
@@ -452,7 +537,11 @@ export function AssistantPage() {
           const recentQuestions = messages.filter(message => message.role === 'user').slice(-3).map(message => sanitizeQuestionForGemini(message.content).slice(0, 300)).join('\n').slice(-700)
           const remembered = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
           const memoryContext = remembered.length ? '\n\nKý ức nội bộ liên quan (đã lọc; không gồm ký ức khách hàng):\n' + remembered.map(item => '• ' + item.summary).join('\n').slice(0, 900) : ''
-          const answer = await askGeminiConversation(sanitizeQuestionForGemini(prompt), 'owner', (recentQuestions + memoryContext).slice(-1400))
+          const guideContext = answerFromGuide(prompt)
+          const geminiQuestion = guideContext ? prompt + '\n\nTài liệu thao tác liên quan trong ứng dụng (chỉ dùng làm ngữ cảnh, hãy tự diễn đạt tự nhiên và hỏi lại nếu thiếu thông tin):\n' + guideContext.slice(0, 2200) : prompt
+          const liveNow = await getEnaServerTime() ?? new Date()
+          const ownerDataContext = requestsSensitiveRead ? await buildOwnerAssistantContext(actor.salonId, liveNow) : ''
+          const answer = await askGeminiConversation(sanitizeQuestionForGemini(geminiQuestion), 'owner', (recentQuestions + memoryContext).slice(-1400), ownerDataContext)
           setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: answer, source: 'gemini' }])
         } catch (cause) {
           const detail = getGeminiErrorDetails(cause)
@@ -467,7 +556,8 @@ export function AssistantPage() {
 
       const trainedShortcut = findMatchingAssistantShortcut(longTermMemories, prompt)
       const learnedPrompt = applyLearnedVocabulary(longTermMemories, prompt)
-      const local = await answerOwnerQuestion(actor.salonId, trainedShortcut?.content ?? learnedPrompt)
+      const liveNow = await getEnaServerTime() ?? new Date()
+      const local = await answerOwnerQuestion(actor.salonId, trainedShortcut?.content ?? learnedPrompt, liveNow)
       const nextMemory = learnAssistantHabit(actor.salonId, actor.actorId, local.intent, local.period)
       setMemory(nextMemory)
       const relevant = selectRelevantMemories(longTermMemories, prompt)
@@ -483,7 +573,8 @@ export function AssistantPage() {
             const safeQuestion = await redactQuestionForGemini(actor.salonId, prompt)
             const relevantEpisodes = (await searchAssistantEpisodes(actor, prompt, 4)).filter(item => !item.episodeType.startsWith('customer_'))
             const episodeContext = relevantEpisodes.length ? '\n\nKý ức ENA liên quan đã lọc (không gồm ký ức khách hàng):\n' + relevantEpisodes.map(item => '• ' + item.summary).join('\n').slice(0, 800) : ''
-            answer = await askGeminiAdviser(safeQuestion, local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer, describeAssistantMemory(nextMemory) + episodeContext)
+            const ownerDataContext = await buildOwnerAssistantContext(actor.salonId, liveNow)
+            answer = await askGeminiAdviser(safeQuestion, requestsSensitiveRead ? local.safeContext + '\n\nKết quả nghiệp vụ đã được ứng dụng tính và xác minh:\n' + local.answer + '\n\nDữ liệu kho và vật tư đã đọc từ hệ thống:\n' + ownerDataContext : 'Chủ tiệm chưa cấp quyền đọc dữ liệu nội bộ cho yêu cầu này; chỉ đưa ra tư vấn chung, không suy luận số liệu salon.', describeAssistantMemory(nextMemory) + episodeContext)
             source = 'gemini'
           } catch (cause) {
             const detail = getGeminiErrorDetails(cause)
@@ -512,7 +603,7 @@ export function AssistantPage() {
       setGeminiTestState('failed')
       const detail = getGeminiErrorDetails(cause)
       const normalized = detail.toLowerCase()
-      const summary = /GEMINI_API_KEY_MISSING/.test(normalized) ? 'Máy chủ Vite chưa đọc thấy GEMINI_API_KEY. Kiểm tra biến trong .env.local ở thư mục gốc rồi khởi động lại Vite.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini. Kiểm tra khóa AI Studio và giới hạn API của khóa; không gửi khóa cho người khác.' : /GEMINI_ACCESS_DENIED/.test(normalized) ? 'Google từ chối quyền truy cập API cho dự án hoặc khóa hiện tại. Kiểm tra quyền Gemini API trong Google AI Studio.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời. Hãy tăng giới hạn đầu ra hoặc giảm mức suy luận.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang hết lượt hoặc chạm giới hạn sử dụng. Bạn thử lại sau khi hạn mức được làm mới nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : /GEMINI_LOCAL_ORIGIN_ONLY/.test(normalized) ? 'Hãy mở ứng dụng bằng địa chỉ localhost trên chính điện thoại đang chạy Termux.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
+      const summary = /ENA_WORKER_URL_MISSING/.test(normalized) ? 'Chưa cấu hình địa chỉ Cloudflare Worker cho bản ứng dụng này.' : /ENA_AUTH_REQUIRED|ENA_AUTH_INVALID/.test(normalized) ? 'Phiên Firebase không hợp lệ. ENA đã thử làm mới token an toàn; nếu lỗi còn tiếp diễn, hãy đăng xuất rồi đăng nhập lại.' : /ENA_OWNER_REQUIRED/.test(normalized) ? 'Tài khoản hiện tại không có quyền Owner đang hoạt động trong salon. ENA đã từ chối yêu cầu.' : /ENA_MEMBERSHIP_CHECK_UNAVAILABLE/.test(normalized) ? 'Không xác minh được quyền Owner từ Firestore. Kiểm tra mạng và Firebase Rules; ENA không đọc dữ liệu khi chưa xác minh được quyền.' : /CORS_ORIGIN_NOT_ALLOWED/.test(normalized) ? 'Địa chỉ ứng dụng chưa nằm trong ALLOWED_ORIGINS của Cloudflare Worker.' : /GEMINI_WORKER_SECRET_MISSING/.test(normalized) ? 'Cloudflare Worker chưa được cấu hình Secret GEMINI_API_KEY.' : /GEMINI_API_KEY_REJECTED/.test(normalized) ? 'Google từ chối khóa Gemini đang lưu trên Cloudflare Worker. Hãy kiểm tra khóa trong Cloudflare, không gửi khóa vào cuộc trò chuyện.' : /GEMINI_MODEL_NOT_FOUND/.test(normalized) ? 'Model Gemini không được API nhận diện hoặc chưa khả dụng cho khóa này.' : /GEMINI_PROMPT_BLOCKED/.test(normalized) ? 'Yêu cầu bị bộ lọc an toàn của Gemini chặn.' : /GEMINI_NO_TEXT:MAX_TOKENS/.test(normalized) ? 'Gemini đã dùng hết giới hạn token cho suy luận trước khi tạo câu trả lời.' : /429|quota|resource.exhausted|rate.limit/.test(normalized) ? 'Gemini đang chạm giới hạn sử dụng. Bạn thử lại sau nhé.' : /GEMINI_SERVICE_UNAVAILABLE|503/.test(normalized) ? 'Dịch vụ Gemini đang quá tải tạm thời. Hãy thử lại sau ít phút.' : /GEMINI_TIMEOUT/.test(normalized) ? 'Gemini phản hồi quá chậm. Hãy thử lại sau ít phút.' : 'Gemini chưa trả về nội dung. Mã lỗi bên dưới giúp xác định bước bị lỗi.'
       setGeminiTestMessage(summary + '\nChi tiết: ' + detail)
     }
   }
@@ -543,22 +634,23 @@ export function AssistantPage() {
 
   return <section className="work-page assistant-page">
     <div className="work-intro">
-      <div><small>ENA · TRỢ LÝ ĐIỀU HÀNH SALON</small><h2>ENA – Trợ lý điều hành</h2><p>Một trợ lý duy nhất giúp anh tra cứu dữ liệu, quản lý công việc và thực hiện thao tác có xác nhận.</p></div>
-      <span className="assistant-role-badge">OWNER</span>
+      <div><small>ENA · TRỢ LÝ QUẢN LÝ TIỆM</small><h2>ENA – Trợ lý quản lý tiệm</h2><p>Giúp anh xem tình hình tiệm, tìm thông tin và thực hiện công việc sau khi anh xác nhận.</p></div>
+      <span className="assistant-role-badge">Chủ tiệm</span>
     </div>
     <div className="assistant-status-row">
       <div><span className="assistant-status-dot"/> ENA sẵn sàng</div>
-      <div className={geminiReady ? 'assistant-gemini-ready' : 'assistant-gemini-idle'}><Sparkles size={14}/> Bộ não Gemini {geminiReady ? 'đã kết nối' : 'chưa khả dụng'}</div>
+      <div className={geminiReady ? 'assistant-gemini-ready' : 'assistant-gemini-idle'}><Sparkles size={14}/> Bộ não Gemini {geminiReady ? 'đã cấu hình Worker' : 'chưa sẵn sàng'}</div>
       <button type="button" className="subtle-button" onClick={() => void testGemini()} disabled={!geminiReady || geminiTestState === 'testing'}><Sparkles size={14}/> {geminiTestState === 'testing' ? 'Đang kiểm tra…' : 'Kiểm tra kết nối'}</button>
     </div>
     
     {!geminiConfigStatus.expectedProject && <p className="assistant-adviser-note" role="alert">Cảnh báo: Firebase hiện đang kết nối project “{geminiConfigStatus.firebaseProjectId || 'chưa cấu hình'}”, không phải “salonquyen-f21fa”. Cảnh báo này liên quan Firebase Auth/Firestore; Gemini AI Studio dùng khóa riêng GEMINI_API_KEY nên đây không tự động là nguyên nhân lỗi Gemini.</p>}
     {geminiTestMessage && <p className={geminiTestState === 'success' ? 'assistant-gemini-test-success' : 'assistant-adviser-note'} role="status" style={{ whiteSpace: 'pre-wrap' }}>{geminiTestMessage}</p>}
+    <div className="assistant-conversation-panel">
     <div className="assistant-chat" aria-live="polite" aria-relevant="additions" ref={chatRef} onScroll={handleChatScroll}>
       {messages.map(message => <article className={'assistant-message ' + message.role} key={message.id}>
         <span className="assistant-message-icon">{message.role === 'assistant' ? <Bot size={17}/> : <UserRound size={17}/>}</span>
         <div className="assistant-message-body">
-          <small>{message.role === 'assistant' ? 'ENA · TRỢ LÝ ĐIỀU HÀNH' : 'BẠN'}</small>
+          <small>{message.role === 'assistant' ? 'ENA · TRỢ LÝ QUẢN LÝ TIỆM' : 'ANH'}</small>
           <div className="assistant-message-content">{message.content.split('\n').map((line, index) => <p key={index}>{line.replaceAll('**', '').replaceAll('_', '') || '\u00a0'}</p>)}</div>
         </div>
       </article>)}
@@ -566,12 +658,12 @@ export function AssistantPage() {
     </div>
     
     {adviserNotice && <div className="assistant-adviser-note" role="status">{adviserNotice}</div>}
-    {showLatest && <button type="button" className="assistant-latest-button" onClick={goToLatest}>↓ Tin nhắn mới</button>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <form className="assistant-composer" onSubmit={submit}>
       <textarea aria-label="Nhập câu hỏi cho trợ lý" rows={3} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Hỏi về công việc, cách dùng app, doanh thu, khách hàng hoặc kho…" />
-      <button className="primary-button" disabled={busy || !question.trim()}><Send size={16}/> Gửi câu hỏi</button>
+      <button className="primary-button assistant-send-button" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={busy || !question.trim()}><Send size={18}/><span>Gửi</span></button>
     </form>
+    </div>
     <details className="assistant-extra-panel"><summary>Gợi ý và ghi nhớ</summary>
     <div className="assistant-suggestions"><div className="assistant-section-title">Gợi ý câu hỏi</div><div>{suggestions.map(item => <button key={item} type="button" className="assistant-suggestion" onClick={() => void send(item)} disabled={busy}>{item}</button>)}</div></div>
     <div className="assistant-memory">
