@@ -173,10 +173,6 @@ async function handleGemini(request: Request, env: Env): Promise<Response> {
   } | null
   if (!upstream.ok) {
     const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : 502
-    const error = upstream.status === 401 || upstream.status === 403 ? 'GEMINI_API_KEY_REJECTED'
-      : upstream.status === 404 ? 'GEMINI_MODEL_NOT_FOUND'
-      : upstream.status === 429 ? 'GEMINI_QUOTA_OR_RATE_LIMIT'
-      : upstream.status === 503 ? 'GEMINI_SERVICE_UNAVAILABLE' : 'GEMINI_UPSTREAM_ERROR'
     const diagnostic = upstream.status === 400
       ? 'GEMINI_UPSTREAM_ERROR_HTTP_400_' + (payload?.error?.status || 'INVALID_ARGUMENT')
       : upstream.status === 401 || upstream.status === 403
