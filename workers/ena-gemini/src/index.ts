@@ -169,6 +169,7 @@ async function handleGemini(request: Request, env: Env): Promise<Response> {
   const payload = await upstream.json().catch(() => null) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>
     promptFeedback?: { blockReason?: string }
+    error?: { status?: string; code?: number }
   } | null
   if (!upstream.ok) {
     const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : 502
@@ -176,7 +177,18 @@ async function handleGemini(request: Request, env: Env): Promise<Response> {
       : upstream.status === 404 ? 'GEMINI_MODEL_NOT_FOUND'
       : upstream.status === 429 ? 'GEMINI_QUOTA_OR_RATE_LIMIT'
       : upstream.status === 503 ? 'GEMINI_SERVICE_UNAVAILABLE' : 'GEMINI_UPSTREAM_ERROR'
-    return json({ error }, status)
+    const diagnostic = upstream.status === 400
+      ? 'GEMINI_UPSTREAM_ERROR_HTTP_400_' + (payload?.error?.status || 'INVALID_ARGUMENT')
+      : upstream.status === 401 || upstream.status === 403
+        ? 'GEMINI_API_KEY_REJECTED'
+        : upstream.status === 404
+          ? 'GEMINI_MODEL_NOT_FOUND'
+          : upstream.status === 429
+            ? 'GEMINI_QUOTA_OR_RATE_LIMIT'
+            : upstream.status === 503
+              ? 'GEMINI_SERVICE_UNAVAILABLE'
+              : 'GEMINI_UPSTREAM_ERROR_HTTP_' + upstream.status + '_' + (payload?.error?.status || 'UNKNOWN')
+    return json({ error: diagnostic }, status)
   }
 
   const text = payload?.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim() || ''
