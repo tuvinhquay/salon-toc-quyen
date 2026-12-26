@@ -198,6 +198,38 @@ export async function createInvoice(a:ActorContext,input:InvoiceInput){
  })
  return v
 }
+
+export async function voidInvoice(a:ActorContext,key:string,reason:string){
+ assertActor(a)
+ const old=await salonDb.invoices.get(key)
+ if(!old||old.salonId!==a.salonId||old.status==='void')throw Error('Không tìm thấy hóa đơn còn hiệu lực.')
+ if(old.status!=='issued'||old.amountPaidVnd>0)throw Error('Chỉ có thể hủy hóa đơn chưa thu tiền. Hóa đơn đã thu tiền phải xử lý bằng quy trình hoàn tiền.')
+ const safeReason=reason.trim().slice(0,500)
+ if(safeReason.length<3)throw Error('Cần ghi rõ lý do hủy hóa đơn.')
+ const t=now()
+ await salonDb.transaction('rw',[salonDb.invoices,salonDb.inventoryLots,salonDb.stockMovements,salonDb.auditEvents],async()=>{
+  const current=await salonDb.invoices.get(key)
+  if(!current||current.salonId!==a.salonId||current.status!=='issued'||current.amountPaidVnd>0)throw Error('Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại trước khi hủy.')
+  const outgoing=await salonDb.stockMovements.where('salonId').equals(a.salonId)
+   .filter(row=>row.sourceId===key&&row.direction==='out'&&['retail_sale','service_consumption'].includes(row.movementType)).toArray()
+  for(const movement of outgoing){
+   if(!movement.lotId)throw Error('Thiếu mã lô của một bút toán xuất kho. Không thể hủy an toàn.')
+   const lot=await salonDb.inventoryLots.get(movement.lotId)
+   if(!lot||lot.salonId!==a.salonId||lot.productId!==movement.productId)throw Error('Không tìm thấy lô gốc để hoàn kho. Hóa đơn chưa bị hủy.')
+   const remaining=lot.quantityRemaining+movement.quantity
+   const status=lot.expiresAt&&Date.parse(lot.expiresAt)<=Date.parse(t)?'expired':'active'
+   await salonDb.inventoryLots.put({...lot,quantityRemaining:remaining,status,updatedAt:t,revision:lot.revision+1,updatedBy:a.actorId,deviceId:a.deviceId})
+   const reversal:StockMovement={id:id(),salonId:a.salonId,productId:movement.productId,lotId:movement.lotId,movementType:'return',direction:'in',quantity:movement.quantity,unitCostVnd:movement.unitCostVnd,occurredAt:t,sourceId:key,notes:'Hoàn kho do hủy hóa đơn '+current.invoiceNumber+' · '+safeReason,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId,deviceId:a.deviceId}
+   await salonDb.stockMovements.add(reversal)
+   await salonDb.auditEvents.add(audit(a,'stock_movement',reversal.id,'event_recorded','Hoàn '+movement.quantity+' đơn vị vào kho do hủy hóa đơn'))
+  }
+  await salonDb.invoices.put({...current,status:'void',voidedAt:t,notes:(current.notes+' · Đã hủy: '+safeReason).slice(0,2000),updatedAt:t,revision:current.revision+1,updatedBy:a.actorId,deviceId:a.deviceId})
+  await salonDb.auditEvents.add(audit(a,'invoice',key,'status_changed','Hủy hóa đơn '+current.invoiceNumber+' · '+safeReason))
+ })
+ const verified=await salonDb.invoices.get(key)
+ if(!verified||verified.status!=='void')throw Error('Chưa xác minh được trạng thái hủy hóa đơn.')
+ return verified
+}
 export async function addPayment(a:ActorContext,input:PaymentInput){
  assertActor(a)
  const d=paymentInputSchema.parse(input),invoice=await salonDb.invoices.get(d.invoiceId)
