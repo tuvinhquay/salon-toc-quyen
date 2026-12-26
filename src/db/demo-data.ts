@@ -445,7 +445,7 @@ export function createFiveMonthBundle(actor: ActorContext, now = new Date()): De
   }
   const commissions: CommissionPolicy[] = employees.filter(employee => employee.status === 'active').map((employee, index) => ({
     ...base(prefix + 'commission_' + (index + 1), iso(startAt)), employeeId: employee.id,
-    serviceId: null, mode: 'percent', value: index % 3 === 0 ? 12 : index % 3 === 1 ? 10 : 8,
+    serviceId: null, mode: 'percent', value: index % 3 === 0 ? 12 : index % 3 === 1 ? 10 : 8, commissionBasis: 'service_net_ex_tax',
     effectiveFrom: iso(startAt), effectiveTo: null, active: true,
   }))
   const audit: AuditEvent = {

@@ -21,6 +21,7 @@ import { buildOwnerAssistantContext } from './assistant-context'
 import { parseCustomerCreateCommand, parseCustomerPhoneUpdate, parseMaterialConsumptionCommand, parseProductCreateCommand } from './assistant-ena-actions'
 import { clearEnaUnreadCount, incrementEnaUnreadCount } from './assistant-notifications'
 import { executeEnaSystemControl } from './assistant-system-control'
+import { executeEnaBusinessDraft, parseEnaBusinessDraft, type EnaBusinessDraft } from './assistant-ena-business'
 
 type Message = { id: string; role: 'assistant' | 'user'; content: string; source?: 'local' | 'gemini'; createdAt?: string }
 
@@ -85,6 +86,7 @@ export function AssistantPage() {
   const [pendingCustomerSave, setPendingCustomerSave] = useState<PendingCustomerSave | null>(null)
   const [pendingProductAction, setPendingProductAction] = useState<PendingProductAction | null>(null)
   const [pendingMaterialConsumption, setPendingMaterialConsumption] = useState<PendingMaterialConsumption | null>(null)
+  const [pendingBusinessDraft, setPendingBusinessDraft] = useState<EnaBusinessDraft | null>(null)
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('Em đang xử lý yêu cầu…')
   const [error, setError] = useState<string | null>(null)
@@ -178,8 +180,8 @@ export function AssistantPage() {
       return
     }
     const normalizedAccessPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-    const requestsSensitiveRead = !pendingMaterialConsumption && /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoan tien|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
-    if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
+    const requestsSensitiveRead = !pendingMaterialConsumption && /(doanh thu|doanh so|tien thu|thuc thu|thu rong|hoa don|thanh toan|hoan tien|ca thu ngan|chi phi|loi nhuan|tai chinh|tien tiem|luong|hoa hong|nhan vien|nhan su|khach hang|so dien thoai|email khach|thong tin khach|danh sach khach|bao cao|tong quan|phan tich|thong ke|ket qua kinh doanh|so lieu|tinh hinh|hoat dong tiem|kho hang|ton kho|san pham|vat tu|nguyen lieu|tieu hao|nha cung cap|don mua hang|nhap hang|chinh sach thue|thue suat|chinh sach hoa hong|danh sach hang|dich vu|lich hen|lich lam viec|ca lam|nang suat|marketing|chien luoc|ke hoach|tu van|salon)/.test(normalizedAccessPrompt)
+    if (requestsSensitiveRead && !window.confirm('Yêu cầu này cần ENA đọc dữ liệu nội bộ của salon (kho hàng, sản phẩm, vật tư, nhà cung cấp, đơn mua hàng, chính sách thuế/hoa hồng, tài chính, nhân sự hoặc hồ sơ khách hàng). Bạn có cho phép ENA sử dụng dữ liệu liên quan để trả lời câu hỏi này không?')) {
       setAdviserNotice('Bạn chưa cấp quyền đọc dữ liệu nhạy cảm cho yêu cầu này. ENA chưa truy cập dữ liệu và không có thay đổi nào được thực hiện.')
       return
     }
@@ -192,11 +194,49 @@ export function AssistantPage() {
     setBusyLabel('Em đang xử lý yêu cầu…')
     try {
       const normalizedPrompt = prompt.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-      const systemControlAnswer = executeEnaSystemControl(prompt)
+      const isExecutionFollowUp = /(lam ngay|thuc hien ngay|cu lam di|dung voi yeu cau|tien hanh di)/.test(normalizedPrompt)
+      const previousAppearanceRequest = isExecutionFollowUp
+        ? [...messages].reverse().find(message => message.role === 'user' && /(giao dien|mau sac|mau chu|do sang|tuong phan|video nen|font|co chu|vien|khung chat|o chat|ena)/.test(message.content.toLocaleLowerCase('vi').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd')))
+        : undefined
+      const systemControlAnswer = executeEnaSystemControl(prompt) ?? (previousAppearanceRequest ? executeEnaSystemControl(previousAppearanceRequest.content) : null)
       if (systemControlAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: systemControlAnswer, source: 'local' }])
         return
       }
+      if (pendingBusinessDraft) {
+        if (/^(huy|huy bo|khong|dung lai)$/.test(normalizedPrompt.trim())) {
+          setPendingBusinessDraft(null)
+          setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Đã hủy thao tác. Dữ liệu salon không thay đổi.', source: 'local' }])
+          return
+        }
+        if (/^(xac nhan|xac nhan thuc hien|dong y|luu)$/.test(normalizedPrompt.trim())) {
+          try {
+            const result = await executeEnaBusinessDraft(actor, pendingBusinessDraft)
+            setPendingBusinessDraft(null)
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: result, source: 'local' }])
+          } catch (cause) {
+            setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em chưa thể hoàn tất thao tác: ' + (cause instanceof Error ? cause.message : 'Lỗi nghiệp vụ không xác định') + '. Dữ liệu chỉ được xem là hoàn tất khi em xác minh lại thành công.', source: 'local' }])
+          }
+          return
+        }
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đang chờ xác nhận thao tác: ' + pendingBusinessDraft.preview + '. Gõ “XÁC NHẬN” để thực hiện hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const businessDraft = await parseEnaBusinessDraft(prompt, actor, await getEnaServerTime() ?? new Date())
+      if (businessDraft) {
+        setPendingBusinessDraft(businessDraft)
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em đã chuẩn bị bản nháp nghiệp vụ:\n' + businessDraft.preview + '\n\nChưa có dữ liệu nào được ghi. Anh kiểm tra và gõ “XÁC NHẬN” để lưu, hoặc “HỦY” để dừng.', source: 'local' }])
+        return
+      }
+
+      const requestsBusinessWrite = /(them|tao|dat|xep|ghi nhan|nhan hang|nhap|mo|dong|hoan|huy|xac nhan|hoan thanh|bat dau|khong den|check in|da den|dang lam|ket thuc|vang mat|thiet lap|cap nhat|sua|xoa|ngung|luu tru|lap)/.test(normalizedPrompt)
+        && /(lich hen|nhan vien|ca lam|hoa don|thanh toan|hoan tien|khoan chi|chi phi|thu ngan|chinh sach thue|thue|hoa hong|nha cung cap|don mua hang|nhap hang)/.test(normalizedPrompt)
+      if (requestsBusinessWrite) {
+        setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: 'Em nhận ra đây là yêu cầu thay đổi dữ liệu nghiệp vụ, nhưng hiện chưa đủ thông tin để tạo bản nháp an toàn hoặc thao tác này chưa được hỗ trợ. Anh vui lòng nêu rõ đối tượng, giá trị và thời điểm/phương thức liên quan. Em chưa ghi bất kỳ dữ liệu nào và sẽ không báo đã hoàn tất khi chưa thực hiện, xác minh.', source: 'local' }])
+        return
+      }
+
       const runtimeAnswer = await answerAssistantRuntimeQuestion(actor.salonId, prompt)
       if (runtimeAnswer) {
         setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'assistant', content: runtimeAnswer, source: 'local' }])

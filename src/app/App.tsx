@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Menu, Settings, Scissors, ShieldCheck, X } from 'lucide-react'
+import { LogOut, Menu, Settings, Scissors, ShieldCheck, X } from 'lucide-react'
 import { navigation, primaryNavigationGroups } from './navigation'
 import type { NavigationItem } from './navigation'
 import { useAuth } from '../auth/AuthProvider'
@@ -18,7 +18,7 @@ import { TermuxServerConnection } from './TermuxServerConnection'
 function DashboardPage(){return <MetricsDashboardPage/>}
 function ModulePage({item}:{item:NavigationItem}){if(item.to==='/guide')return <GuidePage/>;if(item.to==='/settings')return <SettingsPage/>;if(item.to==='/customers')return <CustomersPage/>;if(item.to==='/services')return <ServicesPage/>;if(item.to==='/appointments')return <AppointmentsPage/>;if(item.to==='/workflow')return <WorkflowPage/>;if(item.to==='/employees')return <EmployeesPage/>;if(item.to==='/inventory')return <InventoryPage/>;if(item.to==='/pos')return <PosPage/>;if(item.to==='/reports')return <ReportsPage/>;if(item.to==='/devices')return <><DevicesPage/><TermuxServerConnection/></>;if(item.to==='/backup')return <BackupPage/>;if(item.to==='/assistant')return <AssistantPage/>;const Icon=item.Icon;return <section className="module-page"><div className="module-symbol"><Icon size={28}/></div><small>KHU VỰC CHỦ TIỆM · CÁC CHỨC NĂNG DỰ KIẾN</small><h2>{item.label}</h2><p>{item.description}</p><span className="module-status">Chưa triển khai</span><div className="notice"><ShieldCheck/><div><b>Module chưa được kích hoạt</b><p>Chức năng này chỉ mở sau khi nghiệp vụ, phân quyền và kiểm thử tương ứng hoàn tất. Không có dữ liệu demo hoặc thao tác giả.</p></div></div></section>}
 function RootLayout(){
- const pathname=useRouterState({select:s=>s.location.pathname}),current=navigation.find(x=>x.to===pathname)??navigation[0],{user,error:authError}=useAuth(),accountEmail=user?.email??'Tài khoản chủ tiệm'
+ const pathname=useRouterState({select:s=>s.location.pathname}),current=navigation.find(x=>x.to===pathname)??navigation[0],{user,error:authError,logOut}=useAuth(),accountEmail=user?.email??'Tài khoản chủ tiệm'
  const [drawerOpen,setDrawerOpen]=useState(false)
  useEffect(()=>{setDrawerOpen(false)},[pathname])
  useEffect(()=>{
@@ -39,7 +39,7 @@ function RootLayout(){
    <div className="profile"><span className="avatar">{(user?.displayName??accountEmail).slice(0,1).toUpperCase()}</span><div><b>{user?.displayName??'Chủ salon'}</b><small>{accountEmail}</small></div><Link to={"/settings" as never} className="logout-button" aria-label="Cài đặt tài khoản" title="Cài đặt tài khoản" onClick={()=>setDrawerOpen(false)}><Settings size={17}/></Link></div>
   </aside>
   <section className="main">
-   <header><div className="header-title-group"><button type="button" className="nav-toggle" aria-label="Mở danh sách chức năng" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button><div><h1>{current.label}</h1><small className="header-subtitle">TÓC QUYỀN · QUẢN LÝ TIỆM</small></div></div><div className="header-actions"><span className="offline">Dữ liệu lưu trên thiết bị</span><Link to={"/settings" as never} className="account-settings-link">Tài khoản & cài đặt</Link></div></header>
+   <header><div className="header-title-group"><button type="button" className="nav-toggle" aria-label="Mở danh sách chức năng" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button><div><h1>{current.label}</h1><small className="header-subtitle">TÓC QUYỀN · QUẢN LÝ TIỆM</small></div></div><div className="header-actions"><span className="offline">Dữ liệu lưu trên thiết bị</span><Link to={"/settings" as never} className="account-settings-link">Google: {accountEmail}</Link><button type="button" className="header-logout-button" onClick={()=>void logOut()}><LogOut size={16}/> Đăng xuất</button></div></header>
    <div className="content">{authError&&<p className="form-error" role="alert">{authError}</p>}<Outlet/></div>
   </section>
   <FloatingAssistant/>
