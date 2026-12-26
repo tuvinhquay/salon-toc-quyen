@@ -22,8 +22,7 @@ export async function adjustInventoryToPhysicalCount(
   }
   const reason = input.reason.trim()
   if (reason.length < 3 || reason.length > 500) throw new Error('Cần ghi rõ lý do điều chỉnh kho.')
-  const unitCostVnd = input.unitCostVnd ?? 0
-  if (!Number.isInteger(unitCostVnd) || unitCostVnd < 0 || unitCostVnd > 10_000_000_000) {
+  if (input.unitCostVnd !== undefined && (!Number.isInteger(input.unitCostVnd) || input.unitCostVnd < 0 || input.unitCostVnd > 10_000_000_000)) {
     throw new Error('Giá vốn điều chỉnh không hợp lệ.')
   }
 
@@ -32,7 +31,12 @@ export async function adjustInventoryToPhysicalCount(
   const lots = await salonDb.inventoryLots.where('[salonId+productId]')
     .equals([actor.salonId, product.id]).toArray()
   const currentQuantity = lots.reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+  const weightedCost = currentQuantity > 0
+    ? Math.round(lots.reduce((sum, lot) => sum + lot.quantityRemaining * lot.unitCostVnd, 0) / currentQuantity)
+    : undefined
+  const unitCostVnd = input.unitCostVnd ?? weightedCost ?? 0
   const delta = input.countedQuantity - currentQuantity
+  if (delta > 0 && unitCostVnd <= 0) throw new Error('Cần nhập giá vốn cho phần tồn kho tăng khi mặt hàng chưa có tồn để tính giá bình quân.')
   if (delta === 0) return { productId: product.id, currentQuantity, countedQuantity: input.countedQuantity, delta: 0, movements: [] as StockMovement[] }
 
   const at = timestamp()
