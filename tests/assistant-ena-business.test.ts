@@ -345,6 +345,7 @@ describe('ENA validated business drafts', () => {
   })
 
   it('does not draft commission payout when the employee or date range is ambiguous', async () => {
+    expect(await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên Trần Minh từ ngày 01/12/2026 đến ngày 15/12/2026', actor, now)).toBeNull()
     expect(await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên Trần Minh', actor, now)).toBeNull()
     expect(await parseEnaBusinessDraft('Chốt hoa hồng cho nhân viên không có từ ngày 01/12/2026 đến ngày 15/12/2026', actor, now)).toBeNull()
   })
