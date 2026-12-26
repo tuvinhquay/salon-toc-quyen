@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
@@ -47,7 +48,7 @@ test('forwards a valid request and returns generated text', async () => {
     GEMINI_MODEL: 'gemini-3.5-flash-lite',
   }, async (url) => {
     requestedUrl = url
-    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ENA hoạt động' }] } }] }), { status: 200 })
+    return new globalThis.Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ENA hoạt động' }] } }] }), { status: 200 })
   })
   const res = mockResponse()
   await handler(mockRequest('POST', '/api/gemini', { 'x-ena-relay-secret': 'correct-secret' }, JSON.stringify({ prompt: 'hello' })), res)
