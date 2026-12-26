@@ -24,7 +24,7 @@ export type EnaBusinessDraft =
   | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string; key?: string }
   | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string; key?: string }
   | { kind: 'commission-payout'; input: CommissionPayoutInput; preview: string }
-  | { kind: 'inventory-count'; productId: string; productName: string; countedQuantity: number; reason: string; unitCostVnd: number; preview: string }
+  | { kind: 'inventory-count'; productId: string; productName: string; countedQuantity: number; reason: string; unitCostVnd?: number; preview: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
 const vnd = (value: number) => value.toLocaleString('vi-VN') + ' ₫'
@@ -76,7 +76,7 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     const reasonMatch = prompt.match(/(?:lý do|ly do)\s+(.+)$/i)
     const reason = reasonMatch?.[1].trim() || 'Chủ salon xác nhận kiểm kê thực tế'
     const costMatch = prompt.match(/(?:giá vốn|gia von)\s*[:=]?\s*([\d.,]+)/i)
-    const unitCostVnd = costMatch ? Number(costMatch[1].replace(/[.,]/g, '')) : 0
+    const unitCostVnd = costMatch ? Number(costMatch[1].replace(/[.,]/g, '')) : undefined
     const product = matches[0]
     const lots = await listInventoryLots(actor, product.id)
     const current = lots.reduce((sum, lot) => sum + lot.quantityRemaining, 0)
