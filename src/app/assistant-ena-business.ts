@@ -1,5 +1,7 @@
 import type { ActorContext, AppointmentStatus } from '../db/types'
 import type { AppointmentInput, EmployeeInput, ExpenseInput, ShiftInput, InvoiceInput, PaymentInput, RefundInput, CashSessionOpenInput, CashSessionCloseInput, SupplierInput, PurchaseOrderInput, ReceivePurchaseOrderInput, TaxPolicyInput, CommissionPolicyInput } from '../db/schema'
+import { createCommissionPayout, listCommissionPayouts, type CommissionPayoutInput } from '../db/commission-payouts'
+import { adjustInventoryToPhysicalCount } from '../db/inventory-adjustments'
 import { addPayment, changeAppointmentStatus, closeCashSession, createExpense, createInvoice, createPurchaseOrder, listCashSessions, listCustomers, listEmployees, listAppointments, listInvoices, listPayments, listRefunds, listServices, listShifts, listProducts, listInventoryLots, listSuppliers, listPurchaseOrders, listTaxPolicies, listCommissionPolicies, openCashSession, receivePurchaseOrder, refundPayment, saveAppointment, saveEmployee, saveShift, saveSupplier, saveTaxPolicy, saveCommissionPolicy, cancelPurchaseOrder, archiveSupplier } from '../db/repositories'
 
 export type EnaBusinessDraft =
@@ -21,6 +23,8 @@ export type EnaBusinessDraft =
   | { kind: 'cancel-purchase-order'; purchaseOrderId: string; orderNumber: string; receivedQuantity: number; preview: string }
   | { kind: 'tax-policy'; input: TaxPolicyInput; preview: string; key?: string }
   | { kind: 'commission-policy'; input: CommissionPolicyInput; preview: string; key?: string }
+  | { kind: 'commission-payout'; input: CommissionPayoutInput; preview: string }
+  | { kind: 'inventory-count'; productId: string; productName: string; countedQuantity: number; reason: string; unitCostVnd: number; preview: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim()
 const vnd = (value: number) => value.toLocaleString('vi-VN') + ' ₫'
@@ -59,6 +63,49 @@ function parseMoney(prompt: string): number | null {
 /** Parse only complete, explicit employee, appointment and expense requests. */
 export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext, now = new Date()): Promise<EnaBusinessDraft | null> {
   const q = normalize(prompt)
+
+  if (/(kiem ke|kiem dem|dieu chinh ton kho)/.test(q)) {
+    const countMatch = prompt.match(/(?:kiểm kê|kiểm đếm|điều chỉnh tồn kho)\\s+(?:sản phẩm|mặt hàng|vật tư)?\\s*(.+?)\\s+(?:còn|thực tế|đếm được)\\s*([\\d.,]+)/i)
+    if (!countMatch) return null
+    const productName = countMatch[1].trim()
+    const countedQuantity = Number(countMatch[2].replace(',', '.'))
+    if (!Number.isFinite(countedQuantity) || countedQuantity < 0 || countedQuantity > 1_000_000) return null
+    const products = await listProducts(actor)
+    const matches = products.filter(row => row.active && normalize(row.name) === normalize(productName))
+    if (matches.length !== 1) return null
+    const reasonMatch = prompt.match(/(?:lý do|ly do)\\s+(.+)$/i)
+    const reason = reasonMatch?.[1].trim() || 'Chủ salon xác nhận kiểm kê thực tế'
+    const costMatch = prompt.match(/(?:giá vốn|gia von)\\s*[:=]?\\s*([\\d.,]+)/i)
+    const unitCostVnd = costMatch ? Number(costMatch[1].replace(/[.,]/g, '')) : 0
+    const product = matches[0]
+    const lots = await listInventoryLots(actor, product.id)
+    const current = lots.reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+    return { kind: 'inventory-count', productId: product.id, productName: product.name, countedQuantity, reason, unitCostVnd,
+      preview: 'Kiểm kê ' + product.name + ': tồn hệ thống ' + current + ' ' + product.unit + ' → số đếm thực tế ' + countedQuantity + ' ' + product.unit + '. Lý do: ' + reason }
+  }
+
+  if (/(chot|chi|thanh toan) hoa hong/.test(q) && /nhan vien/.test(q)) {
+    const employeeMatch = prompt.match(/nhân viên\\s+(.+?)(?=\\s+(?:từ|tu)\\s*(?:ngày|ngay)?\\s*\\d)/i)
+    const dates = [...prompt.matchAll(/(?:từ|tu|đến|den)\\s*(?:ngày|ngay)?\\s*(\\d{1,2}[/.]\\d{1,2}[/.]\\d{4})/gi)]
+    if (!employeeMatch || dates.length !== 2) return null
+    const parseBound = (raw: string, end: boolean) => {
+      const [day, month, year] = raw.split(/[/.]/).map(Number)
+      const value = new Date(Date.UTC(year, month - 1, day, end ? 16 : -7, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0))
+      return value.getUTCFullYear() === (end && value.getUTCHours() < 17 ? year : value.getUTCFullYear()) ? value : null
+    }
+    const start = parseBound(dates[0][1], false), end = parseBound(dates[1][1], true)
+    if (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return null
+    const employees = await listEmployees(actor)
+    const matches = employees.filter(row => row.status === 'active' && normalize(row.fullName) === normalize(employeeMatch[1]))
+    if (matches.length !== 1) return null
+    const method = /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer'
+      : /thẻ|the|card/i.test(prompt) ? 'card'
+      : /khác|khac/i.test(prompt) ? 'other' : 'cash'
+    const referenceMatch = prompt.match(/(?:mã tham chiếu|ma tham chieu|ghi chú|ghi chu)\\s*[:=]?\\s*(.+)$/i)
+    const input: CommissionPayoutInput = { employeeId: matches[0].id, periodStart: iso(start), periodEnd: iso(end), method,
+      paidAt: iso(now), reference: referenceMatch?.[1].trim() ?? '' }
+    return { kind: 'commission-payout', input, preview: 'Ghi sổ chi trả hoa hồng cho ' + matches[0].fullName + ' từ ' + dates[0][1] + ' đến ' + dates[1][1] + '. Chỉ hóa đơn đã thu đủ mới được tính.' }
+  }
   if (/(them|tao|tuyen|cap nhat|sua|ngung) nhan vien/.test(q)) {
     const nameMatch = prompt.match(/(?:thêm|tạo|tuyển|cập nhật|sửa|ngừng)\s+(?:mới\s+)?nhân viên\s+(.+?)(?=,?\s*(?:vai trò|chức vụ|sđt|số điện thoại|email)(?:\s|[:,=]|$)|$)/i)
     if (!nameMatch || nameMatch[1].trim().length < 2) return null
@@ -557,6 +604,19 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
 }
 
 export async function executeEnaBusinessDraft(actor: ActorContext, draft: EnaBusinessDraft) {
+  if (draft.kind === 'inventory-count') {
+    const saved = await adjustInventoryToPhysicalCount(actor, { productId: draft.productId, countedQuantity: draft.countedQuantity, reason: draft.reason, unitCostVnd: draft.unitCostVnd })
+    const verifiedLots = await listInventoryLots(actor, draft.productId)
+    const verifiedQuantity = verifiedLots.reduce((sum, lot) => sum + lot.quantityRemaining, 0)
+    if (verifiedQuantity !== draft.countedQuantity || saved.countedQuantity !== verifiedQuantity) throw new Error('Đã gửi kiểm kê nhưng số tồn đọc lại chưa khớp.')
+    return 'Đã ghi nhận kiểm kê ' + draft.productName + '. Tồn kho mới: ' + verifiedQuantity + '. Nhật ký điều chỉnh đã được giữ lại và đọc lại để xác minh.'
+  }
+  if (draft.kind === 'commission-payout') {
+    const saved = await createCommissionPayout(actor, draft.input)
+    const verified = (await listCommissionPayouts(actor)).find(row => row.id === saved.id)
+    if (!verified || verified.amountVnd !== saved.amountVnd || verified.calculationSnapshot.length !== saved.calculationSnapshot.length) throw new Error('Đã gửi chi trả nhưng chưa xác minh lại được sổ hoa hồng.')
+    return 'Đã ghi sổ chi trả hoa hồng ' + vnd(verified.amountVnd) + '. Mã ghi nhận: ' + verified.id + '. Đã đọc lại sổ để xác minh.'
+  }
   if (draft.kind === 'employee') {
     const saved = await saveEmployee(actor, draft.input, draft.key)
     const verified = (await (await import('../db/repositories')).listEmployees(actor)).find(row => row.id === saved.id)
