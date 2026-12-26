@@ -1,0 +1,101 @@
+name: Deploy ENA Gemini Regional Relay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy regional Gemini relay
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      GCP_WIF_SERVICE_ACCOUNT: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+      GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ENA_RELAY_SHARED_SECRET: ${{ secrets.ENA_RELAY_SHARED_SECRET }}
+
+    steps:
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in GCP_PROJECT_ID GCP_REGION GCP_WIF_PROVIDER GCP_WIF_SERVICE_ACCOUNT GCP_RUNTIME_SERVICE_ACCOUNT GEMINI_API_KEY ENA_RELAY_SHARED_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub variable/secret: $name"
+              exit 1
+            fi
+          done
+          if [ "${#ENA_RELAY_SHARED_SECRET}" -lt 32 ]; then
+            echo "::error::ENA_RELAY_SHARED_SECRET must contain at least 32 characters"
+            exit 1
+          fi
+
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Create or update runtime secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud config set project "$GCP_PROJECT_ID"
+
+          for secret_name in GEMINI_API_KEY ENA_RELAY_SHARED_SECRET; do
+            gcloud secrets describe "$secret_name" --project "$GCP_PROJECT_ID" >/dev/null 2>&1 ||
+              gcloud secrets create "$secret_name" --replication-policy=automatic --project "$GCP_PROJECT_ID"
+          done
+
+          printf '%s' "$GEMINI_API_KEY" |
+            gcloud secrets versions add GEMINI_API_KEY --data-file=- --project "$GCP_PROJECT_ID"
+          printf '%s' "$ENA_RELAY_SHARED_SECRET" |
+            gcloud secrets versions add ENA_RELAY_SHARED_SECRET --data-file=- --project "$GCP_PROJECT_ID"
+
+          gcloud secrets add-iam-policy-binding GEMINI_API_KEY \
+            --member="serviceAccount:$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID"
+          gcloud secrets add-iam-policy-binding ENA_RELAY_SHARED_SECRET \
+            --member="serviceAccount:$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID"
+
+      - name: Deploy Cloud Run service
+        id: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run deploy ena-gemini-regional-relay \
+            --source workers/ena-gemini-relay \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --allow-unauthenticated \
+            --set-env-vars "GEMINI_MODEL=gemini-3.5-flash-lite" \
+            --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest,ENA_RELAY_SHARED_SECRET=ENA_RELAY_SHARED_SECRET:latest" \
+            --memory 512Mi --timeout 60s --max 3
+
+          SERVICE_URL="$(gcloud run services describe ena-gemini-regional-relay \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --format='value(status.url)')"
+          echo "service_url=$SERVICE_URL" >> "$GITHUB_OUTPUT"
+          echo "Cloud Run service deployed: $SERVICE_URL"
+
+      - name: Verify relay health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            "${{ steps.deploy.outputs.service_url }}/health"
