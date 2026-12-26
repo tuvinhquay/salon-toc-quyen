@@ -101,7 +101,9 @@ export async function parseEnaBusinessDraft(prompt: string, actor: ActorContext,
     if (matches.length !== 1) return null
     const method = /chuyển khoản|chuyen khoan|bank/i.test(prompt) ? 'bank_transfer'
       : /thẻ|the|card/i.test(prompt) ? 'card'
-      : /khác|khac/i.test(prompt) ? 'other' : 'cash'
+      : /khác|khac/i.test(prompt) ? 'other'
+      : /tiền mặt|tien mat|cash/i.test(prompt) ? 'cash' : null
+    if (!method) return null
     const referenceMatch = prompt.match(/(?:mã tham chiếu|ma tham chieu|ghi chú|ghi chu)\s*[:=]?\s*(.+)$/i)
     const input: CommissionPayoutInput = { employeeId: matches[0].id, periodStart: iso(start), periodEnd: iso(end), method,
       paidAt: iso(now), reference: referenceMatch?.[1].trim() ?? '' }
