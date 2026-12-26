@@ -44,11 +44,11 @@ export function calculateInvoiceCommission(
         Date.parse(policy.effectiveFrom) <= Date.parse(invoice.issuedAt) &&
         (!policy.effectiveTo || Date.parse(policy.effectiveTo) > Date.parse(invoice.issuedAt)),
       )
-      .sort((a, b) =>
-        (Number(Boolean(b.employeeId)) + Number(Boolean(b.serviceId))) -
-          (Number(Boolean(a.employeeId)) + Number(Boolean(a.serviceId)) ||
-        Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom),
-      )
+      .sort((a, b) => {
+        const specificityA = Number(Boolean(a.employeeId)) + Number(Boolean(a.serviceId))
+        const specificityB = Number(Boolean(b.employeeId)) + Number(Boolean(b.serviceId))
+        return specificityB - specificityA || Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom)
+      })
     const policy = eligible[0]
     if (!policy) return []
 
