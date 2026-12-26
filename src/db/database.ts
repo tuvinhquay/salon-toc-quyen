@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { CommissionPayout, Appointment, AuditEvent, AssistantMemoryRecord, AssistantEpisode, AssistantChatHistory, BackupRecord, CustomerGroup, CashSession, ChangeLog, CommissionPolicy, Customer, DeviceRecord, Employee, Expense, InventoryLot, Invoice, Payment, Product, PurchaseOrder, Refund, Service, StockMovement, Supplier, SyncConflict, SyncCursor, TaxPolicy, WorkShift, WorkflowEvent } from './types'
+import type { CommissionPayoutAdjustment, CommissionPayout, Appointment, AuditEvent, AssistantMemoryRecord, AssistantEpisode, AssistantChatHistory, BackupRecord, CustomerGroup, CashSession, ChangeLog, CommissionPolicy, Customer, DeviceRecord, Employee, Expense, InventoryLot, Invoice, Payment, Product, PurchaseOrder, Refund, Service, StockMovement, Supplier, SyncConflict, SyncCursor, TaxPolicy, WorkShift, WorkflowEvent } from './types'
 
 export class SalonDatabase extends Dexie {
   customers!: Table<Customer, string>
@@ -12,6 +12,7 @@ export class SalonDatabase extends Dexie {
   workShifts!: Table<WorkShift, string>
   commissionPolicies!: Table<CommissionPolicy, string>
   commissionPayouts!: Table<CommissionPayout, string>
+  commissionPayoutAdjustments!: Table<CommissionPayoutAdjustment, string>
   products!: Table<Product, string>
   suppliers!: Table<Supplier, string>
   purchaseOrders!: Table<PurchaseOrder, string>
@@ -105,6 +106,11 @@ export class SalonDatabase extends Dexie {
       commissionPayouts: 'id,salonId,employeeId,periodStart,periodEnd,paidAt,status,[salonId+employeeId],[salonId+paidAt]',
     }
     this.version(10).stores(v10)
+    const v11 = {
+      ...v10,
+      commissionPayoutAdjustments: 'id,salonId,payoutId,invoiceId,sourceType,sourceId,createdAt,[salonId+payoutId],[salonId+invoiceId]',
+    }
+    this.version(11).stores(v11)
   }
 }
 
