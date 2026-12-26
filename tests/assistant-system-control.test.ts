@@ -67,6 +67,18 @@ describe('ENA system appearance control', () => {
     expect(saved.muted).toBe('#f5f5f5')
   })
 
+  it('sets card text to bright white when asked for readable white text in cards', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.stubGlobal('document', fakeDocument)
+    vi.stubGlobal('window', fakeWindow)
+    const answer = executeEnaSystemControl('ENA đổi chữ trong thẻ thành màu trắng sáng')
+    expect(answer).toContain('chữ trong thẻ')
+    expect(JSON.parse(values.get('salon-appearance-v1') || '{}').cardText).toBe('#ffffff')
+  })
+
   it('changes a specific field-label color using a requested hex code', () => {
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
