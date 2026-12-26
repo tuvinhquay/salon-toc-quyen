@@ -367,19 +367,6 @@ export async function getSalesReport(a:ActorContext,startAt:string,endAt:string)
 }
 export async function listPayments(a:ActorContext){assertActor(a);return salonDb.payments.where('salonId').equals(a.salonId).sortBy('paidAt')}
 export async function listRefunds(a:ActorContext){assertActor(a);return salonDb.refunds.where('salonId').equals(a.salonId).sortBy('refundedAt')}
-export async function listExpenses(a:ActorContext){assertActor(a);return salonDb.expenses.where('salonId').equals(a.salonId).sortBy('paidAt')}
-export async function voidExpense(a:ActorContext,key:string,reason:string){
- assertActor(a)
- const old=await salonDb.expenses.get(key)
- if(!old||old.salonId!==a.salonId||old.status==='void')throw Error('Không tìm thấy khoản chi còn hiệu lực.')
- const safeReason=reason.trim().slice(0,500)
- if(safeReason.length<3)throw Error('Cần ghi rõ lý do hủy khoản chi.')
- const t=now(),updated:Expense={...old,status:'void',voidedAt:t,notes:(old.notes+' · Đã hủy: '+safeReason).slice(0,2000),updatedAt:t,revision:old.revision+1,updatedBy:a.actorId,deviceId:a.deviceId}
- await salonDb.transaction('rw',salonDb.expenses,salonDb.auditEvents,async()=>{await salonDb.expenses.put(updated);await salonDb.auditEvents.add(audit(a,'expense',key,'archived','Hủy khoản chi '+old.category+' · '+safeReason))})
- const verified=await salonDb.expenses.get(key)
- if(!verified||verified.status!=='void')throw Error('Chưa xác minh được trạng thái hủy khoản chi.')
- return verified
-}
 
 export async function listDevices(a:ActorContext){assertActor(a);return salonDb.devices.where('salonId').equals(a.salonId).sortBy('createdAt')}
 export async function registerDevice(a:ActorContext,input:{label:string;platform:string;publicKey?:string|null}){assertActor(a);const label=input.label.trim(),platform=input.platform.trim();if(!label||label.length>100||!platform||platform.length>80)throw Error('Tên thiết bị hoặc nền tảng không hợp lệ.');const existing=await salonDb.devices.where('salonId').equals(a.salonId).filter(d=>d.deviceId===a.deviceId).first();if(existing){if(existing.status==='revoked')throw Error('Thiết bị đã bị thu hồi.');return existing}const t=now(),v:DeviceRecord={id:id(),salonId:a.salonId,deviceId:a.deviceId,label,platform,status:'pending',publicKey:input.publicKey??null,approvedAt:null,revokedAt:null,lastSeenAt:t,createdAt:t,updatedAt:t,revision:1,createdBy:a.actorId,updatedBy:a.actorId};await salonDb.transaction('rw',salonDb.devices,salonDb.auditEvents,async()=>{await salonDb.devices.add(v);await salonDb.auditEvents.add(audit(a,'device',v.id,'created','Đăng ký thiết bị '+label))});return v}
