@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { timingSafeEqual } from 'node:crypto'
 
 function json(res, status, body) {
@@ -36,9 +37,9 @@ function classifyGoogleError(status, googleStatus, message = '') {
   return 'GEMINI_UPSTREAM_ERROR_HTTP_' + status
 }
 
-export function createHandler(env, fetchImpl = fetch) {
+export function createHandler(env, fetchImpl = globalThis.fetch) {
   return async (req, res) => {
-    const url = new URL(req.url || '/', 'http://localhost')
+    const url = new globalThis.URL(req.url || '/', 'http://localhost')
     if (req.method === 'GET' && url.pathname === '/health') {
       return json(res, 200, { ok: true, service: 'ena-gemini-regional-relay' })
     }
@@ -86,7 +87,7 @@ export function createHandler(env, fetchImpl = fetch) {
           contents: [{ role: 'user', parts: [{ text: body.prompt }] }],
           generationConfig: { temperature, maxOutputTokens, thinkingConfig: { thinkingLevel: 'LOW' } },
         }),
-        signal: AbortSignal.timeout(25_000),
+        signal: globalThis.AbortSignal.timeout(25_000),
       })
     } catch {
       return json(res, 502, { error: 'GEMINI_UPSTREAM_UNAVAILABLE' })
