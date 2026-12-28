@@ -850,3 +850,173 @@ body{min-width:320px}
   -webkit-text-fill-color:#d1c7b4!important;
   opacity:1!important;
 }
+
+
+/* 2026-12-28: unify the whole salon UI with ENA's deep-emerald / champagne-gold theme.
+   ENA is the visual source of truth: opaque dark surfaces, warm readable text,
+   restrained gold borders, and warm-gold primary actions. */
+:root{
+  color-scheme:dark;
+  --ena-bg:#041b17;
+  --ena-panel:#062820;
+  --ena-panel-strong:#032019;
+  --ena-panel-soft:rgba(5,39,32,.94);
+  --ena-user:#65472d;
+  --ena-gold:#d5b477;
+  --ena-gold-soft:rgba(213,180,119,.62);
+  --ena-gold-bright:#f0d9a6;
+  --ena-text:#fffaf0;
+  --ena-muted:#e5dcc9;
+  --ena-placeholder:#c7bda9;
+  --ena-focus:rgba(213,180,119,.28);
+}
+html,body,#root{color:var(--ena-text)}
+body{background:var(--ena-bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
+.main,.content{color:var(--ena-text)}
+.main header{
+  color:var(--ena-text)!important;
+  background:rgba(4,29,24,.96)!important;
+  border-bottom:1px solid var(--ena-gold-soft)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+}
+.main header h1,.main header small,.header-subtitle{color:var(--ena-text)!important}
+.main header small,.header-subtitle{opacity:.82}
+.sidebar{
+  color:var(--ena-text)!important;
+  background:linear-gradient(160deg,#062d25,#031b17 78%)!important;
+  border-right:1px solid var(--ena-gold-soft)!important;
+}
+.sidebar .workspace,.nav-group,.nav-group-links a,.sidebar .profile{
+  border-color:rgba(213,180,119,.35)!important;
+}
+.nav-group{background:rgba(255,255,255,.025)!important}
+.nav-group>summary{color:var(--ena-gold-bright)!important}
+.nav-group-links a{color:var(--ena-muted)!important}
+.nav-group-links a:hover,.nav-group-links a.selected{
+  color:#fff4d8!important;background:rgba(213,180,119,.15)!important;
+}
+.nav-group-links a.selected{border:1px solid rgba(213,180,119,.45)!important}
+.brand,.brand b,.sidebar .profile b{color:var(--ena-text)!important}
+.sidebar .brand small,.sidebar .profile small{color:var(--ena-muted)!important}
+.nav-toggle,.drawer-close,.logout-button{color:var(--ena-gold-bright)!important}
+.nav-drawer-backdrop{background:rgba(0,12,9,.72)!important;backdrop-filter:blur(8px)}
+/* All page-level panels and feature cards use the same dark glass treatment. */
+.work-page .work-form,.work-page .record,.work-page .record-list,
+.work-page .empty-state,.work-page .notice,.work-page .module-page,
+.work-page .guide-topic,.work-page .guide-quick-start,.work-page .guide-bot-card,
+.work-page .guide-hero,.work-page .guide-topic-content,.work-page .guide-tips,
+.work-page .service-presets,.work-page .formula-panel,.work-page .service-checks,
+.work-page .record-list .record,.work-page .success-message,
+.work-page .appearance-settings,.work-page .appearance-section,
+.work-page .appearance-preview,.work-page .appearance-palette,
+.work-page .appearance-color,.work-page .appearance-actions,
+.salon-shortcuts>a,.salon-kpi,.salon-chart-card,.salon-bottom-summary article,
+.salon-finance-panel,.assistant-status-row,.assistant-memory,
+.assistant-suggestions,.assistant-extra-panel,.assistant-conversation-panel,
+.assistant-chat{
+  background:linear-gradient(145deg,rgba(5,43,35,.97),rgba(3,29,25,.97))!important;
+  color:var(--ena-text)!important;
+  border:1px solid var(--ena-gold-soft)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.045)!important;
+}
+.work-page .work-form :is(h3,h4,p,small,label,legend,span,b,strong),
+.work-page .record :is(b,p,small,span),
+.work-page .record-list :is(h3,p,small),
+.work-page .empty-state,.work-page .notice,
+.work-page .notice :is(b,p),.work-page .module-page :is(h2,p,small),
+.work-page .guide-topic :is(summary,strong,small),
+.work-page .guide-topic-content :is(p,h4,li),
+.work-page .guide-quick-start :is(h3,p,li),
+.work-page .guide-hero :is(h3,p),.work-page .guide-bot-card :is(h3,p),
+.work-page .guide-tips :is(strong,li),
+.work-page .work-intro :is(h2,p,small),.work-page .heading :is(h2,small),
+.work-page .record-note,.work-page .list-heading :is(h3,label),
+.work-page .field,.work-page .field>span,.work-page .field label{
+  color:var(--ena-text)!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;
+}
+.work-page .work-intro>div>small,.work-page .heading small,
+.work-page .record-note,.work-page .work-form small,
+.work-page .record p,.work-page .record small,
+.work-page .notice p,.work-page .module-page>p{
+  color:var(--ena-muted)!important;
+}
+.work-page .work-form :is(input,select,textarea),
+.work-page .list-heading input,.work-page .guide-search input,
+.work-page .appearance-settings :is(input:not([type=color]):not([type=range]),select,textarea),
+.work-page .field input,.work-page .field select,.work-page .field textarea,
+.work-page input[type="date"],.work-page input[type="number"],
+.work-page input[type="text"],.work-page input[type="email"],.work-page input[type="tel"]{
+  color:var(--ena-text)!important;
+  -webkit-text-fill-color:var(--ena-text)!important;
+  caret-color:var(--ena-gold-bright)!important;
+  background:rgba(2,23,20,.96)!important;
+  border:1px solid rgba(213,180,119,.76)!important;
+  border-radius:9px!important;
+  box-shadow:inset 0 1px 4px rgba(0,0,0,.24)!important;
+}
+.work-page :is(input,textarea,select)::placeholder{
+  color:var(--ena-placeholder)!important;-webkit-text-fill-color:var(--ena-placeholder)!important;opacity:1!important;
+}
+.work-page select option{background:#062820!important;color:#fffaf0!important}
+.work-page :is(input,select,textarea):focus{
+  outline:none!important;border-color:var(--ena-gold-bright)!important;
+  box-shadow:0 0 0 3px var(--ena-focus),inset 0 1px 4px rgba(0,0,0,.24)!important;
+}
+.work-page input[type=checkbox],.work-page input[type=radio]{accent-color:var(--ena-gold)}
+.work-page .primary-button,.work-page button.primary-button,
+.work-page .form-actions .primary-button{
+  color:#2d2115!important;background:linear-gradient(145deg,#f0d39a,#c69d59)!important;
+  border:1px solid #f0d9a6!important;box-shadow:0 5px 14px rgba(0,0,0,.2)!important;
+}
+.work-page .subtle-button,.work-page .icon-button,.work-page .service-preset-chip,
+.work-page .appearance-actions .subtle-button{
+  color:var(--ena-text)!important;background:rgba(255,255,255,.055)!important;
+  border:1px solid var(--ena-gold-soft)!important;
+}
+.work-page :is(.subtle-button,.icon-button,.service-preset-chip):hover{
+  background:rgba(213,180,119,.15)!important;border-color:var(--ena-gold-bright)!important;
+}
+.work-page .service-preset-chip small{color:var(--ena-muted)!important}
+.work-page .form-error,.work-page [role=alert]{color:#ffc1b8!important}
+.work-page .success-message{color:#e9f3e7!important}
+.work-page .service-checks legend,.work-page .service-checks label{color:var(--ena-muted)!important}
+.work-page .formula-panel{background:rgba(3,29,25,.9)!important}
+.work-page .guide-tips{background:rgba(213,180,119,.10)!important;border:1px solid var(--ena-gold-soft)!important}
+.work-page .appearance-palette.active{background:rgba(213,180,119,.19)!important;border-color:var(--ena-gold-bright)!important}
+.work-page .appearance-color code,.work-page .appearance-range-grid label b,
+.work-page .appearance-section h4,.work-page .appearance-heading h3{color:var(--ena-gold-bright)!important}
+.work-page .appearance-color input[type=color]{background:rgba(0,0,0,.25)!important}
+.work-page .appearance-range-grid input[type=range]{accent-color:var(--ena-gold)}
+/* Dashboard shortcuts, finance panels and charts inherit ENA's emerald palette. */
+.salon-shortcuts>a,.salon-kpi,.salon-chart-card,.salon-bottom-summary article,
+.salon-finance-panel{color:var(--ena-text)!important;border-color:var(--ena-gold-soft)!important}
+.salon-shortcuts>a :is(b,small),.salon-kpi :is(span,strong,small),
+.salon-chart-title :is(b,small),.salon-chart-legend,.salon-bar-slot>small,
+.salon-pie-legend,.salon-pie-legend b,.salon-bottom-summary article :is(small,b,a),
+.salon-section-heading h3{color:var(--ena-text)!important}
+.salon-shortcuts>a:hover{border-color:var(--ena-gold-bright)!important;background:rgba(213,180,119,.12)!important}
+.salon-period-tabs button{color:var(--ena-muted)!important;border-color:var(--ena-gold-soft)!important}
+.salon-period-tabs button.active{background:rgba(213,180,119,.2)!important;color:var(--ena-gold-bright)!important}
+.salon-kpi.primary{background:linear-gradient(145deg,#65472d,#39291f)!important;border-color:var(--ena-gold-bright)!important}
+.salon-finance-note{color:var(--ena-gold-bright)!important;background:rgba(213,180,119,.10)!important}
+.salon-more-link,.salon-bottom-summary article a{color:var(--ena-gold-bright)!important}
+/* Authentication and generic module placeholders follow the same visual language. */
+.auth-screen{background:radial-gradient(circle at 50% 8%,#16483b,#041b17 68%)!important}
+.auth-card,.module-page{
+  background:linear-gradient(145deg,rgba(5,43,35,.98),rgba(3,29,25,.98))!important;
+  color:var(--ena-text)!important;border:1px solid var(--ena-gold-soft)!important;
+  box-shadow:0 16px 40px rgba(0,0,0,.3)!important;
+}
+.auth-card :is(h1,p,small),.module-page :is(h2,p,small){color:var(--ena-text)!important}
+.auth-card>p,.module-page>p{color:var(--ena-muted)!important}
+.auth-mark,.module-symbol{background:rgba(213,180,119,.14)!important;color:var(--ena-gold-bright)!important}
+.google-signin{background:rgba(2,23,20,.95)!important;color:var(--ena-text)!important;border-color:var(--ena-gold-soft)!important}
+.auth-warning,.module-status{background:rgba(213,180,119,.12)!important;color:var(--ena-gold-bright)!important;border:1px solid var(--ena-gold-soft)!important}
+/* Floating ENA badge remains the warm-gold focal action. */
+.assistant-fab{background:linear-gradient(135deg,#fff3d4,#dfbd79)!important;color:#342617!important;border-color:#f0d9a6!important}
+@media(max-width:700px){
+  .sidebar{background:linear-gradient(160deg,#062d25,#031b17 78%)!important}
+  .nav-group{border:1px solid rgba(213,180,119,.35)!important}
+  .work-page .work-form{padding:14px!important}
+}
