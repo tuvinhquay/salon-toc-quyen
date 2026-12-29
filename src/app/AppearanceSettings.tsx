@@ -129,6 +129,74 @@ function applyAppearance(a: Appearance) {
     .work-form,.work-form input,.work-form textarea,.field,.record-note,.assistant-message-body,.assistant-message-content,.assistant-composer textarea { font-family:'${a.font}',sans-serif!important; font-size:${a.fontSize}px!important; font-weight:${a.fontWeight}!important; }
     .record-note,.assistant-message-body,.assistant-message-content,.work-form textarea { color:${a.noteColor}!important; text-shadow:0 0 .25px currentColor; }
   `
+  /* ENA is the single visual source of truth. This final layer intentionally
+     overrides legacy per-device light palettes saved before the global theme. */
+  style.textContent += `
+    :root {
+      color-scheme:dark!important;
+      --salon-ena-bg:#041b17;
+      --salon-ena-panel:#052b23;
+      --salon-ena-panel-deep:#031d19;
+      --salon-ena-gold:#d5b477;
+      --salon-ena-text:#fffaf0;
+      --salon-ena-muted:#e5dcc9;
+    }
+    .content,.work-page,.work-page * { color:var(--salon-ena-text); }
+    .work-page :is(.work-form,.record-list,.record,.empty-state,.notice,.card,
+      .guide-topic,.guide-quick-start,.guide-bot-card,.guide-hero,.guide-topic-content,
+      .guide-tips,.service-presets,.formula-panel,.service-checks,.success-message,
+      .appearance-settings,.appearance-section,.appearance-preview,.appearance-palette,
+      .appearance-color,.appearance-actions,.cards>.card) {
+      background:linear-gradient(145deg,rgba(5,43,35,.98),rgba(3,29,25,.98))!important;
+      color:var(--salon-ena-text)!important;
+      border:1px solid rgba(213,180,119,.62)!important;
+      box-shadow:0 10px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)!important;
+    }
+    .work-page :is(.work-form,.record,.record-list,.card,.notice,.guide-topic,
+      .guide-quick-start,.guide-bot-card,.guide-hero,.guide-topic-content,
+      .guide-tips,.appearance-settings,.appearance-section,.appearance-preview,
+      .appearance-palette,.appearance-color,.appearance-actions) :is(h1,h2,h3,h4,
+      p,small,label,legend,span,b,strong,li,summary,code) {
+      color:var(--salon-ena-text)!important;
+      text-shadow:0 1px 2px rgba(0,0,0,.38)!important;
+    }
+    .work-page :is(.record-note,.work-form small,.record p,.record small,
+      .notice p,.card p,.field,.field label,.field>span,.appearance-heading p) {
+      color:var(--salon-ena-muted)!important;
+    }
+    .work-page :is(input:not([type=color]):not([type=range]),select,textarea),
+    .work-page .field :is(input,select,textarea),
+    .work-page .list-heading input,.work-page .guide-search input {
+      background:rgba(2,23,20,.98)!important;
+      color:var(--salon-ena-text)!important;
+      -webkit-text-fill-color:var(--salon-ena-text)!important;
+      caret-color:#f0d9a6!important;
+      border:1px solid rgba(213,180,119,.78)!important;
+    }
+    .work-page :is(input,textarea,select)::placeholder {
+      color:#c7bda9!important;-webkit-text-fill-color:#c7bda9!important;opacity:1!important;
+    }
+    .work-page select option {background:#062820!important;color:#fffaf0!important}
+    .work-page .primary-button {
+      background:linear-gradient(145deg,#f0d39a,#c69d59)!important;
+      color:#2d2115!important;border:1px solid #f0d9a6!important;
+    }
+    .work-page .subtle-button,.work-page .icon-button,.work-page .appearance-palette {
+      background:rgba(255,255,255,.055)!important;
+      color:#fffaf0!important;border:1px solid rgba(213,180,119,.62)!important;
+    }
+    .work-page .appearance-palette.active {
+      background:rgba(213,180,119,.20)!important;border-color:#f0d9a6!important;
+    }
+    .work-page .appearance-heading .eyebrow,
+    .work-page .appearance-saved,
+    .work-page .appearance-section h4,
+    .work-page .appearance-range-grid label b {
+      color:#f0d9a6!important;
+    }
+    .work-page input[type=range],.work-page input[type=checkbox] {accent-color:#d5b477}
+    .work-page input[type=color] {background:rgba(2,23,20,.98)!important}
+  `
   document.head.appendChild(style)
 }
 
