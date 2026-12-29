@@ -1020,3 +1020,13 @@ button,input,select,textarea{font:inherit}
   .nav-group{border:1px solid rgba(213,180,119,.35)!important}
   .work-page .work-form{padding:14px!important}
 }
+
+
+/* Preserve keyboard focus visibility in Windows High Contrast / forced colors. */
+@media(forced-colors:active){
+  .work-page :is(input,select,textarea):focus{
+    outline:2px solid Highlight!important;
+    outline-offset:2px!important;
+    forced-color-adjust:auto;
+  }
+}
