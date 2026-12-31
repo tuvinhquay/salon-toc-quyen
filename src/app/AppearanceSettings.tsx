@@ -197,6 +197,50 @@ function applyAppearance(a: Appearance) {
     .work-page input[type=range],.work-page input[type=checkbox] {accent-color:#d5b477}
     .work-page input[type=color] {background:rgba(2,23,20,.98)!important}
   `
+  /* Final global accessibility layer: override old per-device palettes on every route. */
+  style.textContent += `
+    :root { color-scheme:dark!important; }
+    .shell,.main,.main header,.content,.content *,
+    .assistant-page,.assistant-page *, .module-page,.module-page * {
+      color:#fffaf0!important;
+    }
+    .content :is(.record-note,.field,.field label,.field>span,
+      .work-intro p,.record p,.record small,.work-form>small,
+      .notice p,.card p,.assistant-privacy-note,.assistant-memory p,
+      .assistant-memory small,.assistant-chat-meta,.assistant-adviser-note,
+      .appearance-heading p,.appearance-section p) {
+      color:#e5dcc9!important;
+    }
+    .content :is(.work-form,.record,.record-list,.empty-state,.notice,.card,
+      .module-page,.assistant-status-row,.assistant-chat,.assistant-composer,
+      .assistant-memory,.assistant-message-body,.appearance-settings,
+      .appearance-section,.appearance-preview,.appearance-palette,
+      .appearance-color,.appearance-actions,.work-intro) {
+      background:linear-gradient(145deg,rgba(5,43,35,.97),rgba(3,29,25,.98))!important;
+      border-color:rgba(213,180,119,.62)!important;
+    }
+    .content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+      select,textarea) {
+      background:rgba(2,23,20,.98)!important;
+      color:#fffaf0!important;
+      -webkit-text-fill-color:#fffaf0!important;
+      border-color:rgba(213,180,119,.78)!important;
+    }
+    .content :is(input,textarea,select)::placeholder {
+      color:#c7bda9!important;-webkit-text-fill-color:#c7bda9!important;opacity:1!important;
+    }
+    .sidebar {background:rgba(3,29,25,.98)!important}
+    .sidebar :is(.brand,.brand b,.muted-label,.nav-group summary,.nav-group-links a,
+      .profile b,.profile small) {color:#fffaf0!important}
+    .sidebar .nav-group-links a.selected,.sidebar a[aria-current=page] {
+      background:rgba(213,180,119,.18)!important;color:#fffaf0!important;
+      border:1px solid rgba(213,180,119,.7)!important;
+    }
+    .assistant-chat {background:rgba(2,23,20,.92)!important}
+    .assistant-message-body,.assistant-message-content,
+    .assistant-message-body :is(p,small,strong) {color:#fffaf0!important}
+    .assistant-message.user .assistant-message-body {background:#164b3e!important}
+  `
   document.head.appendChild(style)
 }
 
