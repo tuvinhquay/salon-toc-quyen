@@ -51,6 +51,7 @@ function within(value: string, range: DateRange) {
 export function detectAssistantIntent(question: string): AssistantIntent {
   const q = normalizeAssistantText(question)
   if (isGuideQuestion(question)) return 'guide'
+  if (/(luong|tien cong|tinh cong|hoa hong)/.test(q)) return 'staff'
   if (/(nhan vien|nhan su|tho nao|ai lam|nang suat|hieu suat|xuat sac|lam viec tot|gioi nhat|cham chi|nhieu ca)/.test(q)) return 'staff'
   if (/(khach hang|khach nao|khach quen|khach than thiet|top khach|so khach|khach mua|mua nhieu|chi tieu|mua nhieu san pham|tong tien khach)/.test(q)) return 'customers'
   if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|nguyen lieu|tieu hao|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
@@ -278,6 +279,31 @@ function staffProfileLookup(snapshot: Snapshot, question: string): string | null
   ].join('\n')
 }
 
+export function buildStaffSalaryGuideAnswer(): string {
+  return [
+    '**Dạ được anh. Có 3 cách tính lương phổ biến cho nhân viên salon:**',
+    '',
+    '**1. Lương cơ bản + phần trăm hoa hồng dịch vụ**',
+    'Ví dụ: lương cơ bản 6.000.000đ/tháng; doanh thu dịch vụ do nhân viên trực tiếp thực hiện là 30.000.000đ; hoa hồng 10%.',
+    '• Hoa hồng: 30.000.000đ × 10% = 3.000.000đ.',
+    '• Tổng lương trước thưởng/phạt: 6.000.000đ + 3.000.000đ = **9.000.000đ**.',
+    '',
+    '**2. Tính tiền công theo từng dịch vụ**',
+    'Ví dụ trong tháng: 100 lượt cắt × 40.000đ = 4.000.000đ; 20 lượt nhuộm × 120.000đ = 2.400.000đ.',
+    '• Tổng tiền công: **6.400.000đ**. Cách này phù hợp khi mỗi dịch vụ có mức công cố định.',
+    '',
+    '**3. Lương cơ bản + phụ cấp ngày công + hoa hồng**',
+    'Ví dụ: lương cơ bản 5.000.000đ; đi làm 26 ngày, phụ cấp 25.000đ/ngày; doanh thu dịch vụ được phân công 20.000.000đ, hoa hồng 5%.',
+    '• Phụ cấp: 26 × 25.000đ = 650.000đ.',
+    '• Hoa hồng: 20.000.000đ × 5% = 1.000.000đ.',
+    '• Tổng lương trước thưởng/phạt: **6.650.000đ**.',
+    '',
+    '**Công thức tổng quát:** Lương thực nhận = lương cơ bản (hoặc tiền công dịch vụ) + hoa hồng + phụ cấp + thưởng − khoản khấu trừ hợp lệ.',
+    '',
+    'Các con số trên chỉ là ví dụ minh họa, không phải dữ liệu thật của tiệm. Khi tính thực tế, cần thống nhất cách chia doanh thu khi nhiều người cùng làm một dịch vụ, thời điểm chốt công, ngày nghỉ và quy định thưởng/phạt. ENA hiện chưa có đủ dữ liệu chính sách lương của tiệm để tự kết luận số tiền từng nhân viên.'
+  ].join('\\n')
+}
+
 export async function answerOwnerQuestion(salonId: string, question: string, now = new Date()): Promise<LocalAssistantResult> {
   const intent = detectAssistantIntent(question)
   const period = detectAssistantPeriod(question)
@@ -285,6 +311,9 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
   if (intent === 'guide') {
     const answer = answerFromGuide(question)
     if (answer) return { answer, safeContext: 'Nội dung hướng dẫn sử dụng app đã được tích hợp sẵn; không truy cập hồ sơ hay dữ liệu kinh doanh.', intent, period }
+  }
+  if (intent === 'staff' && /(luong|tien cong|tinh cong|hoa hong)/.test(normalizeAssistantText(question))) {
+    return { answer: buildStaffSalaryGuideAnswer(), safeContext: 'Ví dụ minh họa cách tính lương; không đọc hồ sơ, doanh thu hoặc dữ liệu lương thực tế của nhân viên.', intent, period }
   }
   const snapshot = await readSnapshot(salonId)
   const data = buildSafeContext(snapshot, range, intent)
