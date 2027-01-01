@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { detectAssistantIntent, detectAssistantPeriod, findCustomerLookupMatches, getAssistantRange, isCustomerLookupRequest } from '../src/app/assistant-local'
 import { answerFromGuide, isGuideQuestion } from '../src/app/guide-content'
 import { buildStaffSalaryGuideAnswer } from '../src/app/assistant-local'
+import { executeEnaSystemControl } from '../src/app/assistant-system-control'
 import type { Customer } from '../src/db/types'
 
 describe('assistant question understanding', () => {
@@ -15,6 +16,10 @@ describe('assistant question understanding', () => {
     expect(detectAssistantIntent('Tìm thông tin nhân viên Hoàng Gia Hân số điện thoại 0909446008')).toBe('staff')
     expect(detectAssistantIntent('Liệt kê khách mua nhiều sản phẩm nhất quý này')).toBe('customers')
     expect(detectAssistantIntent('Khách hàng chi tiêu nhiều nhất trong tháng')).toBe('customers')
+  })
+  it('does not mistake employee salary questions for appearance commands', () => {
+    expect(executeEnaSystemControl('Có thể lấy vài ví dụ về cách tính lượng cho nhân viên bên anh hay không?')).toBeNull()
+    expect(executeEnaSystemControl('Anh muốn em chỉ anh tính lương cho nhân viên')).toBeNull()
   })
   it('provides practical salary examples without pretending to read actual payroll data', () => {
     const answer = buildStaffSalaryGuideAnswer()
