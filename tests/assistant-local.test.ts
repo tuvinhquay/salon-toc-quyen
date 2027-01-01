@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { detectAssistantIntent, detectAssistantPeriod, findCustomerLookupMatches, getAssistantRange, isCustomerLookupRequest } from '../src/app/assistant-local'
 import { answerFromGuide, isGuideQuestion } from '../src/app/guide-content'
+import { buildStaffSalaryGuideAnswer } from '../src/app/assistant-local'
 import type { Customer } from '../src/db/types'
 
 describe('assistant question understanding', () => {
   it('recognizes finance, staff, customer and stock questions', () => {
     expect(detectAssistantIntent('Hôm nay tiệm làm được bao nhiêu tiền?')).toBe('finance')
     expect(detectAssistantIntent('Nhân viên nào làm được nhiều nhất?')).toBe('staff')
+    expect(detectAssistantIntent('Có thể lấy vài ví dụ về cách tính lượng cho nhân viên không?')).toBe('staff')
+    expect(detectAssistantIntent('Anh muốn em chỉ cách tính lương cho nhân viên')).toBe('staff')
     expect(detectAssistantIntent('Khách hàng nào đặt lịch nhiều nhất?')).toBe('customers')
     expect(detectAssistantIntent('Mặt hàng nào sắp hết?')).toBe('inventory')
     expect(detectAssistantIntent('Tìm thông tin nhân viên Hoàng Gia Hân số điện thoại 0909446008')).toBe('staff')
     expect(detectAssistantIntent('Liệt kê khách mua nhiều sản phẩm nhất quý này')).toBe('customers')
     expect(detectAssistantIntent('Khách hàng chi tiêu nhiều nhất trong tháng')).toBe('customers')
+  })
+  it('provides practical salary examples without pretending to read actual payroll data', () => {
+    const answer = buildStaffSalaryGuideAnswer()
+    expect(answer).toContain('9.000.000đ')
+    expect(answer).toContain('6.400.000đ')
+    expect(answer).toContain('6.650.000đ')
+    expect(answer).toContain('chỉ là ví dụ minh họa')
   })
   it('routes help and app-use questions to the built-in guide', () => {
     expect(detectAssistantIntent('Hướng dẫn mình cách tạo lịch hẹn')).toBe('guide')
