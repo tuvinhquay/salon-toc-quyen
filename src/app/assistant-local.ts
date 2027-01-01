@@ -301,7 +301,7 @@ export function buildStaffSalaryGuideAnswer(): string {
     '**Công thức tổng quát:** Lương thực nhận = lương cơ bản (hoặc tiền công dịch vụ) + hoa hồng + phụ cấp + thưởng − khoản khấu trừ hợp lệ.',
     '',
     'Các con số trên chỉ là ví dụ minh họa, không phải dữ liệu thật của tiệm. Khi tính thực tế, cần thống nhất cách chia doanh thu khi nhiều người cùng làm một dịch vụ, thời điểm chốt công, ngày nghỉ và quy định thưởng/phạt. ENA hiện chưa có đủ dữ liệu chính sách lương của tiệm để tự kết luận số tiền từng nhân viên.'
-  ].join('\\n')
+  ].join('\n')
 }
 
 export async function answerOwnerQuestion(salonId: string, question: string, now = new Date()): Promise<LocalAssistantResult> {
