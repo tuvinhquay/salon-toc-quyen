@@ -50,8 +50,9 @@ function within(value: string, range: DateRange) {
 }
 export function detectAssistantIntent(question: string): AssistantIntent {
   const q = normalizeAssistantText(question)
-  if (isGuideQuestion(question)) return 'guide'
+  // Payroll questions take precedence over generic "cách..." guide detection.
   if (/(luong|tien cong|tinh cong|hoa hong)/.test(q)) return 'staff'
+  if (isGuideQuestion(question)) return 'guide'
   if (/(nhan vien|nhan su|tho nao|ai lam|nang suat|hieu suat|xuat sac|lam viec tot|gioi nhat|cham chi|nhieu ca)/.test(q)) return 'staff'
   if (/(khach hang|khach nao|khach quen|khach than thiet|top khach|so khach|khach mua|mua nhieu|chi tieu|mua nhieu san pham|tong tien khach)/.test(q)) return 'customers'
   if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|nguyen lieu|tieu hao|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
