@@ -22,9 +22,16 @@ export const navigation:NavigationItem[]=[
 ]
 export const navigationGroupOrder:NavigationGroup[]=['Tổng quan','Quản lý salon','Doanh thu','Trợ lý','Hệ thống']
 export const navigationGroups=navigationGroupOrder.map(group=>({group,items:navigation.filter(item=>item.group===group)}))
+/** Primary owner navigation: keep the daily workflow focused; legacy routes remain registered for existing data and internal links. */
 export const primaryNavigationGroups=[
  {group:'Tổng quan',items:navigation.filter(item=>item.to==='/')},
- {group:'Quản lý salon',items:navigation.filter(item=>['/inventory','/services','/workflow','/employees'].includes(item.to))},
- {group:'Doanh thu',items:navigation.filter(item=>['/pos','/reports'].includes(item.to))},
+ {group:'Quản lý salon',items:[
+  {...navigation.find(item=>item.to==='/services')!,label:'Thêm dịch vụ'},
+  {...navigation.find(item=>item.to==='/inventory')!,label:'Thêm sản phẩm'},
+  {...navigation.find(item=>item.to==='/employees')!,label:'Nhân viên & tính lương'},
+ ]},
+ {group:'Doanh thu',items:[
+  {...navigation.find(item=>item.to==='/reports')!,label:'Thu / Chi & tài chính'},
+ ]},
  {group:'Trợ lý',items:navigation.filter(item=>item.to==='/assistant')},
 ]
