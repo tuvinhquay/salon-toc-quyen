@@ -1312,3 +1312,129 @@ body { background: var(--ena-bg); }
 @media(max-width:700px){
   .content :is(.work-form,.record,.record-list,.card,.notice,.assistant-memory){background:rgba(3,29,25,.16)!important}
 }
+
+
+/* SalonQuyen master theme: P08 cashier glass frame.
+   All feature surfaces become clear; retain only champagne-gold outlines and readable text.
+   Inputs and action buttons intentionally keep a restrained fill for usability. */
+:root{
+  --salon-master-glass:transparent;
+  --salon-master-gold:rgba(213,180,119,.82);
+  --salon-master-gold-strong:#e6c98f;
+  --salon-master-white:#fffaf0;
+}
+/* Shared cards and panels used throughout feature modules. */
+.content :is(
+  .work-page .work-intro,
+  .work-page .work-form,
+  .work-page .record-list,
+  .work-page .record,
+  .work-page .empty-state,
+  .work-page .notice,
+  .work-page .card,
+  .work-page .service-presets,
+  .work-page .service-preset-group,
+  .work-page .formula-panel,
+  .work-page .service-checks,
+  .work-page .guide-topic,
+  .work-page .guide-quick-start,
+  .work-page .guide-bot-card,
+  .work-page .guide-hero,
+  .work-page .guide-topic-content,
+  .work-page .guide-tips,
+  .work-page .appearance-settings,
+  .work-page .appearance-section,
+  .work-page .appearance-preview,
+  .work-page .appearance-palette,
+  .work-page .appearance-color,
+  .work-page .appearance-actions,
+  .cards>.card,
+  .salon-kpi,
+  .salon-chart-card,
+  .salon-bottom-summary article,
+  .salon-finance-panel,
+  .salon-shortcuts>a,
+  .assistant-status-row,
+  .assistant-memory,
+  .assistant-chat,
+  .assistant-message-body,
+  .assistant-welcome,
+  .assistant-suggestions,
+  .assistant-composer,
+  .dashboard-card,
+  .dashboard-panel,
+  .stat-card,
+  .metric-card,
+  .report-card,
+  .inventory-card,
+  .employee-card,
+  .appointment-card,
+  .pos-card,
+  .settings-card,
+  .auth-card,
+  .module-page
+){
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  border-color:var(--salon-master-gold)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  color:var(--salon-master-white)!important;
+}
+/* Keep typography bright and crisp across transparent surfaces. */
+.content :is(
+  .work-page .work-intro,.work-page .work-form,.work-page .record-list,
+  .work-page .record,.work-page .empty-state,.work-page .notice,
+  .work-page .card,.work-page .guide-topic,.work-page .guide-quick-start,
+  .work-page .guide-bot-card,.work-page .guide-hero,
+  .work-page .guide-topic-content,.work-page .guide-tips,
+  .work-page .appearance-settings,.work-page .appearance-section,
+  .work-page .appearance-preview,.work-page .appearance-palette,
+  .work-page .appearance-color,.work-page .appearance-actions,
+  .salon-kpi,.salon-chart-card,.salon-bottom-summary article,
+  .salon-finance-panel,.salon-shortcuts>a,.assistant-status-row,
+  .assistant-memory,.assistant-message-body,.assistant-welcome,
+  .dashboard-card,.dashboard-panel,.stat-card,.metric-card,
+  .report-card,.inventory-card,.employee-card,.appointment-card,
+  .pos-card,.settings-card,.module-page
+) :is(h1,h2,h3,h4,p,small,label,legend,span,b,strong,li,dt,dd,summary){
+  color:var(--salon-master-white)!important;
+  -webkit-text-fill-color:var(--salon-master-white)!important;
+  text-shadow:0 1px 3px rgba(0,0,0,.62)!important;
+}
+/* Gold outlines remain visible without a colored card fill. */
+.content :is(.work-form,.record-list,.record,.empty-state,.notice,.card,
+  .work-intro,.salon-kpi,.salon-chart-card,.salon-bottom-summary article,
+  .salon-finance-panel,.salon-shortcuts>a,.assistant-memory,
+  .assistant-message-body,.assistant-welcome,.dashboard-card,
+  .dashboard-panel,.stat-card,.metric-card,.report-card,.inventory-card,
+  .employee-card,.appointment-card,.pos-card,.settings-card){
+  border:1px solid var(--salon-master-gold)!important;
+}
+/* Form controls retain a light glass tint so values and selection remain usable. */
+.content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+  select,textarea,.list-heading input,.assistant-composer textarea){
+  background:rgba(2,23,20,.30)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  border-color:var(--salon-master-gold)!important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.22)!important;
+}
+.content :is(input,textarea,select)::placeholder{
+  color:rgba(255,250,240,.82)!important;
+  -webkit-text-fill-color:rgba(255,250,240,.82)!important;
+}
+.content select option{background:#062820!important;color:#fff!important}
+.content :is(.primary-button,.subtle-button,.icon-button,.assistant-send-button){
+  border-color:var(--salon-master-gold)!important;
+}
+@media(max-width:700px){
+  .content :is(.work-form,.record-list,.record,.empty-state,.notice,.card,
+    .salon-kpi,.salon-chart-card,.assistant-memory,.assistant-message-body,
+    .dashboard-card,.dashboard-panel,.stat-card,.metric-card){
+    background:transparent!important;
+    background-color:transparent!important;
+  }
+}
