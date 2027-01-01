@@ -1239,3 +1239,76 @@ body { background: var(--ena-bg); }
   .content .work-page .record-list>h3{font-size:17px!important;line-height:1.5!important}
   .content .work-page .field,.content .work-page .field>span{font-size:14px!important}
 }
+
+
+/* 2027-01-01: transparent emerald surfaces to reveal the live video background.
+   Keep legible white typography, restrained champagne-gold outlines, and usable controls. */
+:root{
+  --salon-glass-surface:rgba(3,29,25,.14);
+  --salon-glass-surface-soft:rgba(3,29,25,.08);
+  --salon-glass-gold:rgba(213,180,119,.76);
+}
+.content :is(
+  .work-form,.record,.record-list,.empty-state,.notice,.card,
+  .guide-topic,.guide-quick-start,.guide-bot-card,.guide-hero,
+  .guide-topic-content,.guide-tips,.service-presets,.formula-panel,
+  .service-checks,.appearance-settings,.appearance-section,
+  .appearance-preview,.appearance-palette,.appearance-color,
+  .appearance-actions,.work-intro,.assistant-status-row,
+  .assistant-memory,.assistant-message-body,.salon-kpi,
+  .salon-finance-note,.salon-bottom-summary article,
+  .dashboard-card,.dashboard-panel,.stat-card,.metric-card,
+  .report-card,.inventory-card,.employee-card,.appointment-card,
+  .pos-card,.settings-card
+){
+  background:var(--salon-glass-surface)!important;
+  background-image:none!important;
+  border-color:var(--salon-glass-gold)!important;
+  box-shadow:0 7px 22px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.07)!important;
+  -webkit-backdrop-filter:blur(2px);
+  backdrop-filter:blur(2px);
+}
+.content :is(.work-form,.record,.record-list,.empty-state,.notice,.card,
+  .guide-topic,.guide-quick-start,.guide-bot-card,.guide-hero,
+  .guide-topic-content,.guide-tips,.service-presets,.formula-panel,
+  .service-checks,.appearance-settings,.appearance-section,
+  .appearance-preview,.appearance-palette,.appearance-color,
+  .appearance-actions,.work-intro,.assistant-status-row,
+  .assistant-memory,.assistant-message-body,.salon-kpi,
+  .salon-finance-note,.salon-bottom-summary article,
+  .dashboard-card,.dashboard-panel,.stat-card,.metric-card,
+  .report-card,.inventory-card,.employee-card,.appointment-card,
+  .pos-card,.settings-card) :is(h1,h2,h3,h4,p,small,label,legend,span,b,strong,li,dt,dd){
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  text-shadow:0 1px 2px rgba(0,0,0,.38)!important;
+}
+/* Text-entry controls retain a subtle dark glass fill for contrast and usability. */
+.content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+  select,textarea,.list-heading input,.assistant-composer textarea){
+  background:rgba(2,23,20,.38)!important;
+  border-color:var(--salon-glass-gold)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+}
+.content :is(input,textarea,select)::placeholder{
+  color:rgba(255,255,255,.88)!important;
+  -webkit-text-fill-color:rgba(255,255,255,.88)!important;
+  opacity:1!important;
+}
+.content :is(.primary-button,.assistant-send-button){
+  border-color:var(--salon-glass-gold)!important;
+}
+.assistant-chat{
+  background:rgba(2,23,20,.16)!important;
+  border-color:var(--salon-glass-gold)!important;
+  -webkit-backdrop-filter:blur(2px);
+  backdrop-filter:blur(2px);
+}
+.assistant-message-body,.assistant-message.user .assistant-message-body{
+  background:rgba(3,29,25,.18)!important;
+  border-color:var(--salon-glass-gold)!important;
+}
+@media(max-width:700px){
+  .content :is(.work-form,.record,.record-list,.card,.notice,.assistant-memory){background:rgba(3,29,25,.16)!important}
+}
