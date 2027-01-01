@@ -48,10 +48,16 @@ function within(value: string, range: DateRange) {
   const time = Date.parse(value)
   return Number.isFinite(time) && time >= range.start.getTime() && time < range.end.getTime()
 }
+function isStaffPayQuestion(question: string): boolean {
+  const q = normalizeAssistantText(question)
+  return /(luong|tien cong|tinh cong|hoa hong)/.test(q)
+    && /(nhan vien|nhan su|tho|luong co ban|luong thang|bang luong|tinh luong|cach tinh luong)/.test(q)
+}
+
 export function detectAssistantIntent(question: string): AssistantIntent {
   const q = normalizeAssistantText(question)
   // Payroll questions take precedence over generic "cách..." guide detection.
-  if (/(luong|tien cong|tinh cong|hoa hong)/.test(q)) return 'staff'
+  if (isStaffPayQuestion(question)) return 'staff'
   if (isGuideQuestion(question)) return 'guide'
   if (/(nhan vien|nhan su|tho nao|ai lam|nang suat|hieu suat|xuat sac|lam viec tot|gioi nhat|cham chi|nhieu ca)/.test(q)) return 'staff'
   if (/(khach hang|khach nao|khach quen|khach than thiet|top khach|so khach|khach mua|mua nhieu|chi tieu|mua nhieu san pham|tong tien khach)/.test(q)) return 'customers'
@@ -313,7 +319,7 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
     const answer = answerFromGuide(question)
     if (answer) return { answer, safeContext: 'Nội dung hướng dẫn sử dụng app đã được tích hợp sẵn; không truy cập hồ sơ hay dữ liệu kinh doanh.', intent, period }
   }
-  if (intent === 'staff' && /(luong|tien cong|tinh cong|hoa hong)/.test(normalizeAssistantText(question))) {
+  if (intent === 'staff' && isStaffPayQuestion(question)) {
     return { answer: buildStaffSalaryGuideAnswer(), safeContext: 'Ví dụ minh họa cách tính lương; không đọc hồ sơ, doanh thu hoặc dữ liệu lương thực tế của nhân viên.', intent, period }
   }
   const snapshot = await readSnapshot(salonId)
