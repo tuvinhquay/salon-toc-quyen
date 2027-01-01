@@ -1112,10 +1112,10 @@ body { background: var(--ena-bg); }
 /* 2027-01-01: consistent bright-jade input panels and readable white typography.
    Applies across every salon feature form, not only the employee module. */
 :root{
-  --salon-jade-panel:#087d70;
-  --salon-jade-panel-deep:#066b60;
-  --salon-jade-field:#075f57;
-  --salon-jade-border:rgba(230,201,143,.82);
+  --salon-jade-panel:#075b4b;
+  --salon-jade-panel-deep:#064638;
+  --salon-jade-field:#04372f;
+  --salon-jade-border:rgba(213,180,119,.56);
   --salon-jade-white:#fff;
 }
 .content .work-page .work-form,
