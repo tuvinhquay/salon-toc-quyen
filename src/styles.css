@@ -1501,3 +1501,12 @@ body { background: var(--ena-bg); }
   .content .work-page details>summary,
   .content .service-order-builder details>summary{font-size:14px}
 }
+
+
+/* Everyday navigation and compact helper controls. */
+.page-back-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid var(--salon-master-gold,rgba(213,180,119,.82));border-radius:10px;color:#fffaf0!important;text-decoration:none;font-weight:700;white-space:nowrap;background:rgba(3,29,25,.24)}
+.main>header{position:sticky;top:0;z-index:30;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.field-label-row{display:flex;align-items:center;gap:7px;min-width:0}
+.field-help{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;padding:0;border:1px solid var(--salon-master-gold,rgba(213,180,119,.82));border-radius:50%;background:rgba(3,29,25,.28);color:#fffaf0!important;font-size:13px;font-weight:800;line-height:1;cursor:pointer}
+.field-example{display:block;margin-top:5px;color:rgba(255,250,240,.88)!important;font-size:12px;line-height:1.45;font-weight:500}
+@media(max-width:700px){.page-back-link{min-height:36px;padding:6px 9px;font-size:12px}.header-actions{flex-wrap:wrap;gap:7px}.field-label-row{align-items:flex-start}}
