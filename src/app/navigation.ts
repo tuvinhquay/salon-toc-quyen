@@ -25,13 +25,13 @@ export const navigationGroups=navigationGroupOrder.map(group=>({group,items:navi
 /** Primary owner navigation: keep the daily workflow focused; legacy routes remain registered for existing data and internal links. */
 export const primaryNavigationGroups=[
  {group:'Tổng quan',items:navigation.filter(item=>item.to==='/')},
- {group:'Quản lý salon',items:[
-  {...navigation.find(item=>item.to==='/services')!,label:'Thêm dịch vụ'},
-  {...navigation.find(item=>item.to==='/inventory')!,label:'Thêm sản phẩm'},
-  {...navigation.find(item=>item.to==='/employees')!,label:'Nhân viên & tính lương'},
+ {group:'Công việc tiệm',items:[
+  {...navigation.find(item=>item.to==='/pos')!,label:'Ghi nhận khách & thu tiền'},
+  {...navigation.find(item=>item.to==='/services')!,label:'Dịch vụ & bảng giá'},
+  {...navigation.find(item=>item.to==='/inventory')!,label:'Sản phẩm & vật tư'},
+  {...navigation.find(item=>item.to==='/employees')!,label:'Nhân viên & lương'},
  ]},
- {group:'Doanh thu',items:[
-  {...navigation.find(item=>item.to==='/reports')!,label:'Thu / Chi & tài chính'},
- ]},
+ {group:'Thu / Chi',items:[navigation.find(item=>item.to==='/reports')!,navigation.find(item=>item.to==='/pos')!].filter((item,index)=>index===0)},
  {group:'Trợ lý',items:navigation.filter(item=>item.to==='/assistant')},
+ {group:'Khác',items:navigation.filter(item=>['/appointments','/customers','/workflow','/guide','/settings','/devices','/backup'].includes(item.to))},
 ]
