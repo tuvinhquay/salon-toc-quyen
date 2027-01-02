@@ -1,5 +1,5 @@
 import { salonDb } from '../db/database'
-import type { Appointment, Customer, Employee, Invoice, Payment, Refund, Expense, Product, InventoryLot, Service, WorkShift } from '../db/types'
+import type { Appointment, Customer, Employee, Invoice, Payment, Refund, Expense, Product, InventoryLot, Service, WorkShift, StockMovement } from '../db/types'
 import { buildOwnerFinanceAnswer } from './assistant-language'
 import { answerFromGuide, isGuideQuestion } from './guide-content'
 
@@ -9,7 +9,7 @@ type DateRange = { start: Date; end: Date; label: string }
 type Snapshot = {
   invoices: Invoice[]; payments: Payment[]; refunds: Refund[]; expenses: Expense[]
   appointments: Appointment[]; customers: Customer[]; employees: Employee[]
-  services: Service[]; products: Product[]; lots: InventoryLot[]; workShifts: WorkShift[]
+  services: Service[]; products: Product[]; lots: InventoryLot[]; stockMovements: StockMovement[]; workShifts: WorkShift[]
 }
 export type LocalAssistantResult = { answer: string; safeContext: string; intent: AssistantIntent; period: AssistantPeriod }
 
@@ -48,13 +48,21 @@ function within(value: string, range: DateRange) {
   const time = Date.parse(value)
   return Number.isFinite(time) && time >= range.start.getTime() && time < range.end.getTime()
 }
+function isStaffPayQuestion(question: string): boolean {
+  const q = normalizeAssistantText(question)
+  return /(luong|tien cong|tinh cong|hoa hong)/.test(q)
+    && /(nhan vien|nhan su|tho|luong co ban|luong thang|bang luong|tinh luong|cach tinh luong)/.test(q)
+}
+
 export function detectAssistantIntent(question: string): AssistantIntent {
   const q = normalizeAssistantText(question)
+  // Payroll questions take precedence over generic "cách..." guide detection.
+  if (isStaffPayQuestion(question)) return 'staff'
   if (isGuideQuestion(question)) return 'guide'
   if (/(nhan vien|nhan su|tho nao|ai lam|nang suat|hieu suat|xuat sac|lam viec tot|gioi nhat|cham chi|nhieu ca)/.test(q)) return 'staff'
   if (/(khach hang|khach nao|khach quen|khach than thiet|top khach|so khach|khach mua|mua nhieu|chi tieu|mua nhieu san pham|tong tien khach)/.test(q)) return 'customers'
+  if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|nguyen lieu|tieu hao|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
   if (/(dich vu|kieu toc|mon nao pho bien|lam nhieu nhat)/.test(q)) return 'services'
-  if (/(ton kho|hang ton|san pham|my pham|dau goi|thuoc nhuom|vat tu|sap het|thieu hang|tim san pham|tra cuu san pham)/.test(q)) return 'inventory'
   if (/(lich hen|cuoc hen|hen hom|lich hom|bao nhieu lich|lich lam viec)/.test(q)) return 'appointments'
   if (/(doanh thu|doanh so|tien thu|thuc thu|thu rong|thu duoc|hoan tien|chi phi|loi nhuan|tai chinh|kiem duoc|kiem bao nhieu|lam duoc bao nhieu tien|tien hom nay|hom nay thu duoc|tinh hinh lam an|tinh hinh kinh doanh|tien tiem)/.test(q)) return 'finance'
   if (/(tong quan|tinh hinh|bao cao|phan tich|hoat dong tiem|ket qua kinh doanh)/.test(q)) return 'overview'
@@ -62,7 +70,7 @@ export function detectAssistantIntent(question: string): AssistantIntent {
 }
 async function readSnapshot(salonId: string): Promise<Snapshot> {
   if (!salonId.trim()) throw new Error('Không xác định được không gian salon hiện tại.')
-  const [invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, workShifts] = await Promise.all([
+  const [invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, stockMovements, workShifts] = await Promise.all([
     salonDb.invoices.where('salonId').equals(salonId).toArray(),
     salonDb.payments.where('salonId').equals(salonId).toArray(),
     salonDb.refunds.where('salonId').equals(salonId).toArray(),
@@ -73,9 +81,10 @@ async function readSnapshot(salonId: string): Promise<Snapshot> {
     salonDb.services.where('salonId').equals(salonId).toArray(),
     salonDb.products.where('salonId').equals(salonId).toArray(),
     salonDb.inventoryLots.where('salonId').equals(salonId).toArray(),
+    salonDb.stockMovements.where('salonId').equals(salonId).toArray(),
     salonDb.workShifts.where('salonId').equals(salonId).toArray(),
   ])
-  return { invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, workShifts }
+  return { invoices, payments, refunds, expenses, appointments, customers, employees, services, products, lots, stockMovements, workShifts }
 }
 function buildSafeContext(snapshot: Snapshot, range: DateRange, intent: AssistantIntent) {
   const invoices = snapshot.invoices.filter(row => row.status !== 'void' && within(row.issuedAt, range))
@@ -127,6 +136,39 @@ function buildSafeContext(snapshot: Snapshot, range: DateRange, intent: Assistan
     period: range.label, intent,
   }
 }
+function materialUsageLookup(snapshot: Snapshot, question: string, range: DateRange): string | null {
+  const q = normalizeAssistantText(question)
+  if (!/(vat tu|tieu hao|nguyen lieu)/.test(q) || !/(su dung|da dung|tieu hao|dung bao nhieu|dung nhieu|bao nhieu)/.test(q)) return null
+  const usage = new Map<string, { name: string; quantity: number; unit: string; services: Map<string, number> }>()
+  for (const invoice of snapshot.invoices.filter(row => row.status !== 'void' && within(row.issuedAt, range))) {
+    for (const line of invoice.lines) {
+      if (line.lineType !== 'service') continue
+      for (const item of line.consumptions ?? []) {
+        const product = snapshot.products.find(row => row.id === item.productId)
+        const name = item.productNameSnapshot || product?.name || 'Vật tư không còn trong danh mục'
+        const current = usage.get(item.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
+        current.quantity += item.quantity
+        const serviceName = snapshot.services.find(service => service.id === line.referenceId)?.name ?? 'Dịch vụ không còn trong danh mục'
+        current.services.set(serviceName, (current.services.get(serviceName) ?? 0) + item.quantity)
+        usage.set(item.productId, current)
+      }
+    }
+  }
+  for (const movement of snapshot.stockMovements.filter(row => row.movementType === 'service_consumption' && !row.sourceId && within(row.occurredAt, range))) {
+    const product = snapshot.products.find(row => row.id === movement.productId)
+    const name = product?.name ?? 'Vật tư không còn trong danh mục'
+    const current = usage.get(movement.productId) ?? { name, quantity: 0, unit: product?.unit ?? '', services: new Map<string, number>() }
+    current.quantity += movement.quantity
+    const service = movement.notes.split(' (xuất kho độc lập')[0].replace('ENA ghi nhận vật tư tiêu hao cho dịch vụ ', '') || 'Xuất kho vật tư riêng'
+    current.services.set(service, (current.services.get(service) ?? 0) + movement.quantity)
+    usage.set(movement.productId, current)
+  }
+  if (!usage.size) return 'Trong ' + range.label + ' chưa có hóa đơn dịch vụ hoặc phiếu xuất riêng nào ghi nhận lượng vật tư tiêu hao. Khi lập đơn dịch vụ, mục “Vật tư tiêu hao thực tế” sẽ trừ kho và lưu lịch sử để em thống kê chính xác.'
+  return '**Vật tư đã sử dụng trong ' + range.label + '**\n' + [...usage.values()].sort((a, b) => b.quantity - a.quantity).map(item =>
+    '• ' + item.name + ': ' + item.quantity + (item.unit ? ' ' + item.unit : '') + ' — ' + [...item.services.entries()].map(([service, quantity]) => service + ' (' + quantity + ')').join(', ')
+  ).join('\n')
+}
+
 function productLookup(snapshot: Snapshot, question: string): string | null {
   const q = normalizeAssistantText(question)
   const terms = q.split(' ').filter(token => token.length > 2 && !['tim','tra','cuu','san','pham','gi','nao','co','cho','toi','minh','ban','loai'].includes(token))
@@ -244,6 +286,31 @@ function staffProfileLookup(snapshot: Snapshot, question: string): string | null
   ].join('\n')
 }
 
+export function buildStaffSalaryGuideAnswer(): string {
+  return [
+    '**Dạ được anh. Có 3 cách tính lương phổ biến cho nhân viên salon:**',
+    '',
+    '**1. Lương cơ bản + phần trăm hoa hồng dịch vụ**',
+    'Ví dụ: lương cơ bản 6.000.000đ/tháng; doanh thu dịch vụ do nhân viên trực tiếp thực hiện là 30.000.000đ; hoa hồng 10%.',
+    '• Hoa hồng: 30.000.000đ × 10% = 3.000.000đ.',
+    '• Tổng lương trước thưởng/phạt: 6.000.000đ + 3.000.000đ = **9.000.000đ**.',
+    '',
+    '**2. Tính tiền công theo từng dịch vụ**',
+    'Ví dụ trong tháng: 100 lượt cắt × 40.000đ = 4.000.000đ; 20 lượt nhuộm × 120.000đ = 2.400.000đ.',
+    '• Tổng tiền công: **6.400.000đ**. Cách này phù hợp khi mỗi dịch vụ có mức công cố định.',
+    '',
+    '**3. Lương cơ bản + phụ cấp ngày công + hoa hồng**',
+    'Ví dụ: lương cơ bản 5.000.000đ; đi làm 26 ngày, phụ cấp 25.000đ/ngày; doanh thu dịch vụ được phân công 20.000.000đ, hoa hồng 5%.',
+    '• Phụ cấp: 26 × 25.000đ = 650.000đ.',
+    '• Hoa hồng: 20.000.000đ × 5% = 1.000.000đ.',
+    '• Tổng lương trước thưởng/phạt: **6.650.000đ**.',
+    '',
+    '**Công thức tổng quát:** Lương thực nhận = lương cơ bản (hoặc tiền công dịch vụ) + hoa hồng + phụ cấp + thưởng − khoản khấu trừ hợp lệ.',
+    '',
+    'Các con số trên chỉ là ví dụ minh họa, không phải dữ liệu thật của tiệm. Khi tính thực tế, cần thống nhất cách chia doanh thu khi nhiều người cùng làm một dịch vụ, thời điểm chốt công, ngày nghỉ và quy định thưởng/phạt. ENA hiện chưa có đủ dữ liệu chính sách lương của tiệm để tự kết luận số tiền từng nhân viên.'
+  ].join('\n')
+}
+
 export async function answerOwnerQuestion(salonId: string, question: string, now = new Date()): Promise<LocalAssistantResult> {
   const intent = detectAssistantIntent(question)
   const period = detectAssistantPeriod(question)
@@ -251,6 +318,9 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
   if (intent === 'guide') {
     const answer = answerFromGuide(question)
     if (answer) return { answer, safeContext: 'Nội dung hướng dẫn sử dụng app đã được tích hợp sẵn; không truy cập hồ sơ hay dữ liệu kinh doanh.', intent, period }
+  }
+  if (intent === 'staff' && isStaffPayQuestion(question)) {
+    return { answer: buildStaffSalaryGuideAnswer(), safeContext: 'Ví dụ minh họa cách tính lương; không đọc hồ sơ, doanh thu hoặc dữ liệu lương thực tế của nhân viên.', intent, period }
   }
   const snapshot = await readSnapshot(salonId)
   const data = buildSafeContext(snapshot, range, intent)
@@ -337,8 +407,9 @@ export async function answerOwnerQuestion(salonId: string, question: string, now
     'Employee shift ranking is based only on completed shift hours, not attributed service revenue.',
     'Period=' + data.period + '; intent=' + intent + '.',
   ].join('\n')
+  const materialAnswer = intent === 'inventory' ? materialUsageLookup(snapshot, question, range) : null
   const productAnswer = intent === 'inventory' ? productLookup(snapshot, question) : null
-  return { answer: productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n'), safeContext, intent, period }
+  return { answer: materialAnswer ?? (productAnswer && /tim|tra cuu|san pham|dau goi|thuoc nhuom/.test(normalizeAssistantText(question)) ? productAnswer : lines.join('\n')), safeContext, intent, period }
 }
 
 /** Redact known local customer/employee names and contact details before an optional Gemini request. */

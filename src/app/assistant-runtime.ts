@@ -8,9 +8,24 @@ export function detectAssistantRuntimeIntent(question: string): AssistantRuntime
   const q = normalize(question)
   if (/(du lieu.*(con nguyen|con khong|bi mat|dang luu|luu tren)|kiem tra.*du lieu|du lieu salon.*dien thoai|salon.*du lieu.*dien thoai)/.test(q)) return 'local_data_status'
   if (/(luu tru du lieu|du lieu luu|luu du lieu|luu tru.*salon|firebase.*luu|indexeddb|bo nho.*app|du lieu.*tren may|cach.*luu.*du lieu)/.test(q)) return 'storage'
-  if (/(hom nay ngay may|ngay hom nay|bay gio may gio|may gio roi|gio hien tai|ngay thang hien tai|cap nhat ngay thang|thoi gian hien tai)/.test(q)) return 'date_time'
+  if (/(hom nay ngay may|ngay hom nay|hom nay thu may|ngay may|bay gio may gio|may gio roi|gio hien tai|ngay thang hien tai|cap nhat ngay thang|thoi gian hien tai|thoi gian thuc|ngay gio hien tai)/.test(q)) return 'date_time'
   if (/(ai duoc truy cap|ai co quyen|thiet bi.*duoc phep|thiet bi la|may la.*duoc phep|duoc phep truy cap|thanh vien nao|membership|quyen truy cap|bao mat.*ena|bao ve.*ena)/.test(q)) return 'device_access'
   return null
+}
+
+async function getTrustedServerTime(): Promise<Date | null> {
+  const rawWorkerUrl = String(import.meta.env.VITE_ENA_WORKER_URL || '').trim()
+  const workerUrl = rawWorkerUrl.endsWith('/') ? rawWorkerUrl.slice(0, -1) : rawWorkerUrl
+  if (!workerUrl) return null
+  try {
+    const response = await fetch(workerUrl + '/api/time', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2_500) })
+    if (!response.ok) return null
+    const payload = await response.json() as { iso?: unknown; epochMs?: unknown }
+    const timestamp = typeof payload.epochMs === 'number' ? payload.epochMs : typeof payload.iso === 'string' ? Date.parse(payload.iso) : NaN
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null
+  } catch {
+    return null
+  }
 }
 
 function currentVietnamDateTime(now: Date): string {
@@ -83,7 +98,10 @@ export async function answerAssistantRuntimeQuestion(salonId: string, question: 
   const intent = detectAssistantRuntimeIntent(question)
   if (!intent) return null
   if (intent === 'date_time') {
-    return 'Dạ, thời gian hiện tại theo múi giờ Việt Nam là **' + currentVietnamDateTime(now) + '**. Em lấy giờ từ đồng hồ hệ thống của trình duyệt/thiết bị rồi định dạng theo múi giờ Việt Nam. Nếu đồng hồ máy đặt sai, giờ này cũng có thể sai; em không có nguồn giờ mạng độc lập hay quyền đọc thông tin riêng khác của hệ điều hành.'
+    const serverNow = await getTrustedServerTime()
+    const effectiveNow = serverNow ?? now
+    const source = serverNow ? 'đồng hồ máy chủ Cloudflare, không phụ thuộc giờ cài trên điện thoại' : 'đồng hồ của thiết bị vì hiện chưa kết nối được máy chủ thời gian'
+    return 'Dạ, thời gian hiện tại theo múi giờ Việt Nam là **' + currentVietnamDateTime(effectiveNow) + '**. Em lấy thời gian từ ' + source + '.'
   }
   if (intent === 'device_access') {
     return 'ENA chỉ được mở trong phiên ứng dụng đã đăng nhập và được AuthGate xác minh membership Owner đang hoạt động, đúng salon. Firebase Rules mặc định từ chối các đường dẫn chưa được cho phép. Tài khoản không có membership hợp lệ sẽ bị chặn. Tuy nhiên, phê duyệt/thu hồi từng thiết bị bằng danh sách thiết bị đáng tin cậy chưa được thực thi đầy đủ ở phía máy chủ; đăng nhập bằng cùng tài khoản Owner trên thiết bị mới hiện chưa đồng nghĩa thiết bị đó đã được duyệt riêng. Em không thể tuyên bố thiết bị lạ đã bị chặn hoàn toàn cho đến khi cơ chế đó được triển khai và kiểm thử.'

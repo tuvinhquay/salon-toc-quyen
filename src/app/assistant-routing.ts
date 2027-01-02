@@ -8,7 +8,7 @@ const salonContextPattern = /(tiem|salon|doanh thu|doanh so|khach hang|nhan vien
 
 /** Route is decided locally; Gemini never decides which salon data or permissions it may access. */
 export function classifyAssistantRoute(question: string, intent: AssistantIntent): AssistantRoute {
-  if (intent === 'guide') return 'local'
+  if (intent === 'guide') return 'chat'
   const advisory = advisoryPattern.test(normalize(question))
   if (intent === 'general') return advisory && salonContextPattern.test(normalize(question)) ? 'hybrid' : 'chat'
   if (intent === 'overview') return 'hybrid'

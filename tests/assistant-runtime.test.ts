@@ -11,6 +11,8 @@ describe('ENA runtime question routing', () => {
   })
   it('answers date and current-time questions locally', () => {
     expect(detectAssistantRuntimeIntent('Hôm nay ngày mấy, bây giờ mấy giờ?')).toBe('date_time')
+    expect(detectAssistantRuntimeIntent('Hôm nay thứ mấy?')).toBe('date_time')
+    expect(detectAssistantRuntimeIntent('Ngày giờ hiện tại theo thời gian thực là bao nhiêu?')).toBe('date_time')
   })
   it('recognizes membership and device-security questions', () => {
     expect(detectAssistantRuntimeIntent('Thiết bị nào được phép truy cập ENA?')).toBe('device_access')
