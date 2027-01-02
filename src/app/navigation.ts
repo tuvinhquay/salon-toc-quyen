@@ -1,6 +1,6 @@
 import { ChartNoAxesCombined, Package, Scissors, Users, Sparkles, ReceiptText, Settings, CalendarDays, BookOpen, ShieldCheck, type LucideIcon } from 'lucide-react'
 
-export type NavigationGroup = 'Tổng quan' | 'Quản lý salon' | 'Doanh thu' | 'Trợ lý' | 'Hệ thống'
+export type NavigationGroup = 'Tổng quan' | 'Quản lý salon' | 'Doanh thu' | 'Trợ lý' | 'Hệ thống' | 'Công việc tiệm' | 'Thu / Chi' | 'Khác'
 export type NavigationItem = { label:string; to:string; Icon:LucideIcon; description:string; group:NavigationGroup }
 
 /** Keep every legacy route registered; the compact primary menu is exported separately. */
@@ -26,7 +26,7 @@ export const navigationGroups=navigationGroupOrder.map(group=>({group,items:navi
 export const primaryNavigationGroups=[
  {group:'Tổng quan',items:navigation.filter(item=>item.to==='/')},
  {group:'Công việc tiệm',items:[
-  {...navigation.find(item=>item.to==='/pos')!,label:'Ghi nhận khách & thu tiền'},
+  {...navigation.find(item=>item.to==='/pos')!,label:'Tạo đơn & thu tiền'},
   {...navigation.find(item=>item.to==='/services')!,label:'Dịch vụ & bảng giá'},
   {...navigation.find(item=>item.to==='/inventory')!,label:'Sản phẩm & vật tư'},
   {...navigation.find(item=>item.to==='/employees')!,label:'Nhân viên & lương'},
