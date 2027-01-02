@@ -1438,3 +1438,66 @@ body { background: var(--ena-bg); }
     background-color:transparent!important;
   }
 }
+
+
+/* Plain-language progressive disclosure for the simplified salon workflows. */
+.content .work-page details,
+.content .service-order-builder details{
+  min-width:0;
+}
+.content .work-page details>summary,
+.content .service-order-builder details>summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:42px;
+  padding:10px 12px;
+  border:1px solid var(--salon-master-gold,rgba(213,180,119,.82));
+  border-radius:10px;
+  color:var(--salon-master-white,#fffaf0)!important;
+  font-weight:700;
+  cursor:pointer;
+  list-style:none;
+  background:rgba(3,29,25,.16);
+}
+.content .work-page details>summary::-webkit-details-marker,
+.content .service-order-builder details>summary::-webkit-details-marker{display:none}
+.content .work-page details[open]>summary,
+.content .service-order-builder details[open]>summary{
+  margin-bottom:12px;
+  background:rgba(3,29,25,.28);
+}
+.content .work-page .service-preset-group,
+.content .work-page .service-more-options,
+.content .work-page .product-more-options,
+.content .service-order-builder .service-line-more{
+  margin-top:10px;
+}
+.content .work-page .service-preset-group>div{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:8px 0;
+}
+.content .work-page .service-preset-chip{
+  min-width:0;
+  max-width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:3px;
+  white-space:normal;
+  text-align:left;
+}
+.content .work-page .service-preset-chip small{
+  font-size:.82em;
+  font-weight:500;
+  opacity:.88;
+}
+.content .work-page .record-note{line-height:1.5}
+@media(max-width:700px){
+  .content .work-page .service-preset-chip{width:100%}
+  .content .work-page details>summary,
+  .content .service-order-builder details>summary{font-size:14px}
+}
