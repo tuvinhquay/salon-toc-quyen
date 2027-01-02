@@ -6,7 +6,8 @@ import { adjustInventoryToPhysicalCount } from '../db/inventory-adjustments'
 import { archiveSupplier, cancelPurchaseOrder, createPurchaseOrder, listCommissionPolicies, listEmployees, listInventoryLots, listProducts, listPurchaseOrders, listServices, listShifts, listStockMovements, listSuppliers, receivePurchaseOrder, saveCommissionPolicy, saveEmployee, saveProduct, saveShift, saveSupplier } from '../db/repositories'
 import type { CommissionPayout, CommissionPayoutAdjustment, CommissionPolicy, Employee, InventoryLot, Product, PurchaseOrder, Service, StockMovement, Supplier, WorkShift } from '../db/types'
 import { formatVnd, formatVndInput, parseVndInput } from '../lib/format'
-function Field({label,children}:{label:string;children:ReactNode}){return <label className="field"><span>{label}</span>{children}</label>}
+import { getFieldHelp } from './field-help'
+function Field({label,children}:{label:string;children:ReactNode}){const help=getFieldHelp(label);return <label className="field"><span className="field-label-row"><span>{label}</span><button type="button" className="field-help" aria-label={'Giải thích: '+label} title={help.purpose+' '+help.example} onClick={()=>window.alert(label+'\n\nDùng để làm gì? '+help.purpose+'\n\nVí dụ: '+help.example)}>i</button></span>{children}<small className="field-example">{help.example}</small></label>}
 function ErrorText({value}:{value:string|null}){return value?<p className="form-error" role="alert">{value}</p>:null}
 function dateLocal(d:Date){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function iso(v:string){return new Date(v).toISOString()}
