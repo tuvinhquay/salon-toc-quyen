@@ -3,10 +3,11 @@ import { useOwnerContext } from '../auth/OwnerContext'
 import { addPayment, closeCashSession, createExpense, getSalesReport, listCashSessions, listExpenses, listInvoices, listPayments, listRefunds, listTaxPolicies, openCashSession, refundPayment, saveTaxPolicy, voidExpense, voidInvoice } from '../db/repositories'
 import type { CashSession, Expense, Invoice, Payment, Refund, TaxPolicy } from '../db/types'
 import { formatVnd, formatVndInput, parseVndInput } from '../lib/format'
+import { getFieldHelp } from './field-help'
 import { ServiceOrderBuilder } from './ServiceOrderBuilder'
 import { buildInvoicePrintHtml, type SalonInvoiceProfile } from '../lib/invoice-print'
 import { RevenueChart } from './RevenueChart'
-function Field({label,children}:{label:string;children:ReactNode}){return <label className="field"><span>{label}</span>{children}</label>}
+function Field({label,children}:{label:string;children:ReactNode}){const help=getFieldHelp(label);return <label className="field"><span className="field-label-row"><span>{label}</span><button type="button" className="field-help" aria-label={'Giải thích: '+label} title={help.purpose+' '+help.example} onClick={()=>window.alert(label+'\n\nDùng để làm gì? '+help.purpose+'\n\nVí dụ: '+help.example)}>i</button></span>{children}<small className="field-example">{help.example}</small></label>}
 function ErrorText({value}:{value:string|null}){return value?<p className="form-error" role="alert">{value}</p>:null}
 function localDate(d:Date){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function iso(v:string){return new Date(v).toISOString()}
