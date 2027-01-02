@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { LogOut, Menu, Settings, Scissors, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, LogOut, Menu, Settings, Scissors, ShieldCheck, X } from 'lucide-react'
 import { navigation, primaryNavigationGroups } from './navigation'
 import type { NavigationItem } from './navigation'
 import { useAuth } from '../auth/AuthProvider'
@@ -39,7 +39,7 @@ function RootLayout(){
    <div className="profile"><span className="avatar">{(user?.displayName??accountEmail).slice(0,1).toUpperCase()}</span><div><b>{user?.displayName??'Chủ salon'}</b><small>{accountEmail}</small></div><Link to={"/settings" as never} className="logout-button" aria-label="Cài đặt tài khoản" title="Cài đặt tài khoản" onClick={()=>setDrawerOpen(false)}><Settings size={17}/></Link></div>
   </aside>
   <section className="main">
-   <header><div className="header-title-group"><button type="button" className="nav-toggle" aria-label="Mở danh sách chức năng" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button><div><h1>{current.label}</h1><small className="header-subtitle">TÓC QUYỀN · QUẢN LÝ TIỆM</small></div></div><div className="header-actions"><span className="offline">Dữ liệu lưu trên thiết bị</span><Link to={"/settings" as never} className="account-settings-link">Google: {accountEmail}</Link><button type="button" className="header-logout-button" onClick={()=>void logOut()}><LogOut size={16}/> Đăng xuất</button></div></header>
+   <header><div className="header-title-group"><button type="button" className="nav-toggle" aria-label="Mở danh sách chức năng" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button><div><h1>{current.label}</h1><small className="header-subtitle">TÓC QUYỀN · QUẢN LÝ TIỆM</small></div></div><div className="header-actions">{pathname!=='/'&&<Link to="/" className="page-back-link"><ArrowLeft size={17}/> Về màn hình chính</Link>}<span className="offline">Dữ liệu lưu trên thiết bị</span><Link to={"/settings" as never} className="account-settings-link">Google: {accountEmail}</Link><button type="button" className="header-logout-button" onClick={()=>void logOut()}><LogOut size={16}/> Đăng xuất</button></div></header>
    <div className="content">{authError&&<p className="form-error" role="alert">{authError}</p>}<Outlet/></div>
   </section>
   <FloatingAssistant/>
