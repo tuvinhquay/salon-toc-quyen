@@ -6,7 +6,6 @@ import { formatVnd, formatVndInput, parseVndInput } from '../lib/format'
 import { ServiceOrderBuilder } from './ServiceOrderBuilder'
 import { buildInvoicePrintHtml, type SalonInvoiceProfile } from '../lib/invoice-print'
 import { RevenueChart } from './RevenueChart'
-import { ServiceOrderBuilder } from './ServiceOrderBuilder'
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="field"><span>{label}</span>{children}</label>}
 function ErrorText({value}:{value:string|null}){return value?<p className="form-error" role="alert">{value}</p>:null}
 function localDate(d:Date){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
