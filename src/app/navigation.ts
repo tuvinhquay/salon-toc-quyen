@@ -31,7 +31,7 @@ export const primaryNavigationGroups=[
   {...navigation.find(item=>item.to==='/inventory')!,label:'Sản phẩm & vật tư'},
   {...navigation.find(item=>item.to==='/employees')!,label:'Nhân viên & lương'},
  ]},
- {group:'Thu / Chi',items:[navigation.find(item=>item.to==='/reports')!,navigation.find(item=>item.to==='/pos')!].filter((item,index)=>index===0)},
+ {group:'Thu / Chi',items:[navigation.find(item=>item.to==='/reports')!]},
  {group:'Trợ lý',items:navigation.filter(item=>item.to==='/assistant')},
  {group:'Khác',items:navigation.filter(item=>['/appointments','/customers','/workflow','/guide','/settings','/devices','/backup'].includes(item.to))},
 ]
